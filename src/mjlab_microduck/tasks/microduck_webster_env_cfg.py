@@ -238,8 +238,8 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         # Rotation progress: pays for accumulated AIRBORNE pitch, normalised by one
-        # turn. This is the shaping that the old g=3.0 sideflip had and the pure
-        # tracking stack lacked - a gradient that exists at 0 degrees.
+        # turn. A pure tracking stack lacks this - it is a gradient that exists at
+        # 0 degrees, which no pose gaussian provides.
         "rot_progress": RewardTermCfg(
             func=microduck_mdp.webster_rot_progress,
             weight=4.0,
