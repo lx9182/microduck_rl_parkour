@@ -2,7 +2,11 @@
 
 ![one-step webster: crouch, ~375° somersault, land on both feet, hold the stand](webster.gif)
 
-*[full clip](webster.mp4)*
+*the trained policy, rendered from the checkpoint*
+
+![the same policy in the native viewer, four environments at once](webster2.gif)
+
+*same policy in the native viewer, four environments at once*
 
 a microduck policy that does a one-step webster (front somersault from standing):
 crouch, jump, ~375° of rotation, land on both feet, stay standing. trained with
