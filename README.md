@@ -1,10 +1,12 @@
 # learning to webster 🦆🤸
 
+![one-step webster: crouch, ~375° somersault, land on both feet, hold the stand](webster.gif)
+
+*[full clip](webster.mp4)*
+
 a microduck policy that does a one-step webster (front somersault from standing):
 crouch, jump, ~375° of rotation, land on both feet, stay standing. trained with
-ppo in this repo's simulator. there's a clip sitting in the repo root
-(`Recording 2026-12-02 235456 (online-video-cutter.com).mp4`) until a nicer one
-gets recorded.
+ppo in this repo's simulator.
 
 this repo is a fork of [pollen-robotics/microduck_rl](https://github.com/pollen-robotics/microduck_rl#readme) —
 go read that one for everything else (robot, bam actuators, walking policies,
