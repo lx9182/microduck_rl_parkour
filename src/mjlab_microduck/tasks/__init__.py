@@ -78,6 +78,10 @@ from .microduck_roulade_env_cfg import (
     make_microduck_roulade_env_cfg,
     MicroduckRouladeRlCfg,
 )
+from .microduck_webster_env_cfg import (
+    make_microduck_webster_env_cfg,
+    MicroduckWebsterRlCfg,
+)
 from .backlash import make_backlash_variant
 
 # Standard velocity task
@@ -233,6 +237,17 @@ register_mjlab_task(
     env_cfg=make_microduck_roulade_env_cfg(),
     play_env_cfg=make_microduck_roulade_env_cfg(play=True),
     rl_cfg=MicroduckRouladeRlCfg,
+    runner_cls=MicroduckOnPolicyRunner,
+)
+
+# Webster — one-step front somersault on FLAT ground at g=2.0, trained by
+# reference tracking. No ledge, no run-up: the trick is a staggered crouch, a
+# jump, 375 deg, a two-foot landing and a held stand.
+register_mjlab_task(
+    task_id="Mjlab-Webster-Flat-MicroDuck",
+    env_cfg=make_microduck_webster_env_cfg(),
+    play_env_cfg=make_microduck_webster_env_cfg(play=True),
+    rl_cfg=MicroduckWebsterRlCfg,
     runner_cls=MicroduckOnPolicyRunner,
 )
 
