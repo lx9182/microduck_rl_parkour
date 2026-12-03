@@ -1,304 +1,142 @@
-# Microduck RL
+# learning to webster 🦆🤸
 
-<img width="2215" height="884" alt="image" src="https://github.com/user-attachments/assets/5db7cc83-b3ce-4f7c-83f0-0572a63baed7" />
+a microduck policy that does a one-step webster (front somersault from standing):
+crouch, jump, ~375° of rotation, land on both feet, stay standing. trained with
+ppo in this repo's simulator. there's a clip sitting in the repo root
+(`Recording 2026-12-02 235456 (online-video-cutter.com).mp4`) until a nicer one
+gets recorded.
 
+this repo is a fork of [pollen-robotics/microduck_rl](https://github.com/pollen-robotics/microduck_rl#readme) —
+go read that one for everything else (robot, bam actuators, walking policies,
+export/publish pipeline, all the other tasks). this readme only covers the
+webster bit.
 
-RL training environments for [Microduck](https://github.com/pollen-robotics/microduck) —
-a ~800 g, ~25 cm tall bipedal robot — built on
-[mjlab](https://github.com/mujocolab/mjlab) (MuJoCo Warp) with PPO.
-Policies are trained here at 50 Hz, exported to ONNX, and deployed on the real
-robot by the runtime in [pollen-robotics/microduck](https://github.com/pollen-robotics/microduck).
-
-<!-- HERO VIDEO — real robot montage: walking, standup, roulade, roller skating.
-     Keep it short (~30 s) and real-robot-first: this is the "why should I care" shot. -->
-
-https://github.com/user-attachments/assets/50c3d537-8db2-4005-9d9c-3472faeec4d0
-
-The repo encodes the full sim2real recipe: [BAM](https://github.com/Rhoban/bam)
-actuator physics, domain randomization, backlash simulation, and the
-reward-design lessons that made it work
-(see [AGENTS.md](AGENTS.md) for the distilled playbook).
-
-## Quickstart
-
-Requires a CUDA GPU (training runs through MuJoCo Warp) and [uv](https://docs.astral.sh/uv/).
-
-> **On ARM boxes (DGX Spark / GB10, Jetson):** `uv sync` pulls ~2 GB of CUDA
-> wheels on first run and uv's default 30 s HTTP timeout can abort mid-download.
-> Export `UV_HTTP_TIMEOUT=600` for the first sync. 
+## quick start
 
 ```bash
-git clone https://github.com/pollen-robotics/microduck_rl
-cd microduck_rl
+# install (needs uv; on windows use the .venv that uv creates)
+uv sync
 
-# train the walking policy (uses your GPU; ~1-2 h for a usable gait at 4096 envs)
-uv run train Mjlab-Velocity-Flat-MicroDuck --env.scene.num-envs 4096
+# is the task there? look for Mjlab-Webster-Flat-MicroDuck
+uv run list-envs
 
-# watch a trained policy in the viewer
-uv run play Mjlab-Velocity-Flat-MicroDuck --wandb-run-path <entity/project/run_id>
+# smoke test first, always. 64 envs, 5 iterations, ~2 min
+uv run train Mjlab-Webster-Flat-MicroDuck --env.scene.num-envs 64 --agent.max_iterations 5
 
-# export to ONNX for deployment
-uv run scripts/export.py Mjlab-Velocity-Flat-MicroDuck --wandb-run-path <...>
-uv run publish --onnx output.onnx --repo <user>/microduck-<name> --kind episodic --duration-s 4.0   # share it (see "Publishing a policy")
+# the real thing: ~2000 iterations at 1024 envs (1.5-2 h on a 6 GB gpu).
+# the flip shows up around iteration 1000, the clean landing around 1500-2000.
+uv run train Mjlab-Webster-Flat-MicroDuck --env.scene.num-envs 1024 --agent.max_iterations 2000
 
-# drive the exported policy in CPU MuJoCo with the keyboard
-uv run scripts/infer_policy.py --walking output.onnx
+# watch it. checkpoints land in logs/rsl_rl/microduck_webster/<timestamp>/
+uv run python scripts/watch_webster.py --checkpoint logs/rsl_rl/microduck_webster/<run>/model_XXXX.pt --num-envs 4
 ```
 
-Resume from a checkpoint:
+`watch_webster.py` keys: space pause, enter reset, `,` / `.` switch env, `r` debug
+visuals, `p` plots, `ijkl` + `u` / `o` move the view centre, mouse rotates and zooms.
 
-```bash
-uv run train Mjlab-Velocity-Flat-MicroDuck --env.scene.num-envs 4096 \
-    --agent.run-name resume --agent.load-checkpoint model_29999.pt --agent.resume True
+or use the stock viewer: `uv run play Mjlab-Webster-Flat-MicroDuck --checkpoint-file <same path>`.
+
+note: this task was developed when the repo still used all-plastic servos. if you
+want the exact dynamics of the reference run, prefix commands with
+`MICRODUCK_PLASTIC_GEARS=1`. metal gears (the current default) train fine too.
+
+## what the duck actually does
+
+- gravity is **2.0 m/s²** (0.2 g), flat ground, no ledge, no run-up. at 9.81 the
+  standing jump buys ~0.26 s of air and the duck can only get ~6.4 rad/s of spin
+  out of a plant — that's 254°, measured, not enough for a full turn. lowering
+  gravity was the only lever left, because it stretches the flight by the same
+  factor it slows the rotation. this is a demo, not something you can run on the
+  real robot.
+- the "step" is a staggered stance (one foot forward), not a walking approach: a
+  10-keyframe spline can't represent a ~5 Hz gait, it just aliases into standing.
+- it's a single policy, 61d obs (the contract every microduck policy shares), 14
+  servo outputs. no phase clock, no policy switching.
+
+## the idea: throw away the reward stack, track a reference
+
+hand-tuning 28 reward terms against one gravity and one flight budget meant every
+constant went stale the moment either changed. instead we recorded a good
+trajectory once (a cem search over 10 x 14 servo keyframes, at 2.0 m/s²), shipped
+it in `src/mjlab_microduck/assets/webster/`, and the reward just says "be this".
+
+```python
+# per step: gaussian on how far each joint is from the reference at this phase
+err2 = (q - q_ref[phase]).pow(2).mean(dim=-1)
+return torch.exp(-err2 / std**2)      # same for root pos / orientation / velocities
 ```
 
-No GPU? Add `--hf-jobs` to any train command to run it on Hugging Face Jobs
-instead of locally (see [scripts/hf/README.md](scripts/hf/README.md)).
+it works, but it has a nasty property: an exponential is **zero and flat** when
+the error is large. measured, a policy standing upright while the reference is
+inverted scored `exp(-(1.5/0.3)²) ≈ 1e-11`, with a gradient ~10^8 times smaller
+than an action-space objective. 2000 iterations of ppo never even attempted the
+flip. so three extra terms exist, and they are the reason this trains at all:
 
-## Tasks
+**1. imitate the actions, not just the pose.** the same 140 numbers that produced
+the flip are a servo-offset target per phase. actions are bounded (±1.5 rad), so
+the error is bounded and the gradient is never exactly zero — the policy is told
+*what to do* at every phase instead of only where it should end up.
 
-`uv run list-envs` prints the live registry. Flat/Rough variants exist where noted.
-
-<!-- SHOWCASE GRID — one short GIF per task family (sim or real), 3 per row.
-     Priority order if you only record a few: Velocity, VelStand (fall+recover),
-     Roulade, SitStand, Rollers/Swizzle, BallKick. -->
-
-| Task id | Terrain | Description |
-|---|---|---|
-| `Mjlab-Velocity-{Flat,Rough}-MicroDuck` | flat/rough | **The main task**: walking with velocity commands + head-pose commands |
-| `Mjlab-VelStand-{Flat,Rough}-MicroDuck` | flat/rough | Walking + fall recovery in one policy |
-| `Mjlab-StandUp-{Flat,Rough}-MicroDuck` | flat/rough | Stand up from face-down/face-up/sitting, then hold the stand + body-pose control |
-| `Mjlab-SitStand-{Flat,Rough}-MicroDuck` | flat/rough | Commanded sit ↔ stand in one policy, gently, head commandable |
-| `Mjlab-GroundPick-{Flat,Rough}-MicroDuck` | flat/rough | Crouch and touch the ground with the mouth tip, return to stand |
-| `Mjlab-BallKick-Flat-MicroDuck` | flat | Kick a 70 mm / 15 g ball forward (actor is ball-blind) |
-| `Mjlab-Roulade-Flat-MicroDuck` | flat | Forward roll over the head, land back on the feet |
-| `Mjlab-Velocity-Flat-MicroDuck-Rollers` | flat | Roller-skate velocity tracking (passive wheels under the feet) |
-| `Mjlab-Velocity-Swizzle-MicroDuck` | flat | Classic symmetric swizzle skating |
-| `Mjlab-RollerCrouch-Flat-MicroDuck` | flat | Crouch while gliding on rollers |
-| `Mjlab-RollerSlope-Flat-MicroDuck` | slope | Glide down slopes on rollers |
-| `Mjlab-RollerStandUp-Flat-MicroDuck` | flat | Stand up from the ground onto the wheels |
-| `Mjlab-Spin-Flat-MicroDuck` | flat | Fast spin in place on rollers |
-
-At deployment the runtime hot-swaps these policies (walk / recover / trick)
-behind a shared 61-dimensional observation contract, so any of them can take
-over the robot at any moment. `scripts/infer_policy.py` rehearses exactly that:
-
-```bash
-uv run scripts/infer_policy.py --walking walk.onnx --standing stand.onnx \
-    --sitstand sitstand.onnx --roulade roulade.onnx --new-cmd-obs
+```python
+a_ref = spline(params, phase)                    # 10 keyframes, catmull-rom
+return torch.exp(-(a - a_ref).pow(2).mean() / 0.5**2)
 ```
 
-Keyboard-driven (velocity commands, `G` ground pick, `Y` sit/stand, `R` roulade,
-`K`/`L` kicks); `--debug`, `--save-csv`, `--record` support sim2real comparisons.
-The servos are simulated with the same BAM M6 models the policies are
-trained against (voltage control + load-dependent friction, via
-`bam.mujoco.MujocoController`), per joint as in training (see
-[Actuator model](#actuator-model)), and with training's command delay (position
-targets reach the servo model 3–6 physics steps, 15–30 ms, late; policies trained
-with it stand still without it — `--no-bam-delay` turns it off). `--vin` /
-`--vin-drop-gain` / `--kp-fw` pin the training DR ranges to one value, `--no-bam`
-falls back to the XML PD actuators.
+**2. pay for rotation progress, not for arriving.** accumulating airborne pitch
+gives a positive gradient from 0°, which no gaussian gives. it's potential-based
+(pay the delta, cap at one turn) so holding a pose can't farm it, it's gated on
+being airborne so spinning on the floor can't either, and purity is checked on
+the body's lateral axis so only a real somersault counts, not a yaw spin.
 
-### Backlash variants
-
-Every main task has a **Backlash** twin that trains on a model with ±1° of gear
-play (2° total) in series with each of the 14 servo joints: insert `-Backlash`
-before `MicroDuck` in the task id, e.g. `Mjlab-Velocity-Flat-Backlash-MicroDuck`.
-
-The backlash is modeled properly for sim2real: each servo gets an unactuated
-`passive_<joint>_backlash` hinge, and because the real encoder sits on the
-output side of the play, both the firmware PD emulation
-(`BacklashEncoderBamActuator`) and the `joint_pos`/`joint_vel` observations
-read *through* the backlash (`qpos[servo] + qpos[backlash]`). Observation and
-action dims are unchanged, so ONNX export and the runtime need no changes.
-See `src/mjlab_microduck/tasks/backlash.py`.
-
-## Actuator model
-
-All tasks use the [BAM](https://github.com/Rhoban/bam) M6 actuator model for
-the Dynamixel XL330 (voltage control law, back-EMF, Coulomb/Stribeck/load-dependent
-friction), with per-env domain randomization on battery voltage, voltage sag
-under load, command delay, and friction magnitude
-(`FrictionDRBamActuator` in `src/mjlab_microduck/actuator/`).
-
-The robot mixes two servo variants, each with its own BAM model:
-
-| joints | servo | BAM motor |
-|---|---|---|
-| left/right `hip_pitch`, left/right `knee`, `neck_pitch` | XL330-M288-T **metal gears**, ROBOTIS V4 firmware | `xl330m288t-MG` m6, includes the **1 A supply current limit** the firmware enforces in position control (duck-control `CURRENT_LIMIT_MA`) |
-| all others | XL330-M288-T plastic gears | `xl330` m6, no current limit |
-
-The split is `METAL_GEAR_JOINTS_EXPR` / `per_joint_motors` in
-`robot/microduck_constants.py`. Both variants stay **one** BAM actuator group with
-per-joint parameters (`src/mjlab_microduck/bam_servos.py`): a BAM actuator owns the
-battery (per-env voltage, sag from the sum of its joints' torques), so two groups
-would give the joints two uncorrelated batteries each seeing only part of the load.
-Metal gears are the default: the production robots have them on those 5 joints,
-and metal-gear policies also run on all-plastic robots. To train with plastic gears
-on every joint (the previous setup), prefix the command:
-
-```bash
-MICRODUCK_PLASTIC_GEARS=1 uv run train <TASK_ID> ...   # also forwarded with --hf-jobs
-uv run scripts/infer_policy.py --plastic-gears ...      # matching CPU rehearsal
+```python
+inc = |omega_pitch| * dt * purity * airborne
+accum += inc
+reward = (min(accum, 2*pi) - paid) / (2*pi)      # paid = last capped value
 ```
 
-The metal-gear model comes from BAM branch `xl330m288t-mg-rl` (pinned in
-`pyproject.toml`); its identification is documented in BAM
-(`docs/identification/current_limit.rst` on branch `xl330m288t-mg`).
+**3. make the jump mandatory.** this is the one that fixed it. with only soft
+rewards the policy found a static optimum and sat in it: measured, it parked at
+50.3° of tilt (4.7° under the `fell_over` guard) and collected the standing-still
+share of every term for 3 s. no reward weight wins against that, so it is a
+constraint now — an episode that starts before the reference's takeoff has to be
+airborne by the reference's apex, or it ends.
 
-At this scale — tiny servos driving a ~800 g biped — actuator fidelity is most
-of the sim2real gap, which is why the actuator is modeled down to its voltage
-control law instead of an ideal PD.
+```python
+never_lifted = z_robot < z_ref[phase] - 0.06     # 6 cm of rise required
+return (spawned_before_takeoff) & (phase >= apex) & never_lifted
+```
 
-## Robot models
+two more things keep it honest: episodes sometimes start part-way through the
+maneuver (reverse curriculum, 50%, walked backwards over training) so the last
+mile gets on-policy data, and the topple guard (grounded and tilted past 55°)
+stops the "lie just under the threshold" trick.
 
-MJCF models live in `src/mjlab_microduck/robot/microduck/` and are exported
-from Onshape with [onshape-to-robot](https://github.com/Rhoban/onshape-to-robot),
-one `config_mjcf_*.json` per model:
+the reference's post-landing tail also had to be repaired: holding its final servo
+command doesn't settle, it rocks with a ~0.6 s period (6° -> 39° -> 6°). the
+shipped reference blends into the neutral stand instead. that's the difference
+between a policy that lands and one that lands, stands for 2.4 s and looks fine
+doing it.
 
-| XML | Used by |
+## files changed vs upstream
+
+| file | what it is |
 |---|---|
-| `robot_walk.xml` | Velocity (stripped trunk/head contacts — falling is cheap) |
-| `robot_groundcontact.xml` | VelStand, StandUp, SitStand, GroundPick, BallKick, Roulade (curated collision set for the parts that touch the floor — body can physically lie on the ground; formerly `robot_allcollisions.xml`) |
-| `robot_groundcontact_rollers.xml` | Roller tasks (passive wheels) |
-| `robot_allcollisions.xml` | True full-collision model — every part has a collision geom. No task uses it yet |
-| `robot_*_backlash.xml` | Backlash task variants (generated by `add_backlash.py`) |
+| `src/mjlab_microduck/tasks/microduck_webster_env_cfg.py` | the task: rewards, terminations, reverse curriculum, episode length |
+| `src/mjlab_microduck/tasks/microduck_webster_base_env_cfg.py` | shared base: robot, domain randomisation, 48d obs + noise, sensors |
+| `src/mjlab_microduck/tasks/mdp.py` | added the tracking rewards, the progress term, the takeoff gate, the topple guard |
+| `src/mjlab_microduck/assets/webster/` | the 130-frame reference (2.6 s at 50 Hz) and its 10x14 servo keyframes |
+| `src/mjlab_microduck/tasks/__init__.py` | registers `Mjlab-Webster-Flat-MicroDuck` |
+| `scripts/watch_webster.py` | native viewer, multi-env grid, view-centre pan keys |
+| `tests/test_webster_cfg.py` | 14 cpu-only invariants (gate semantics, episode length, reference shape, reward signs) |
 
-`scene*.xml` files wrap the robots with a floor + keyframes (STAND/SIT/FOLD)
-for quick viewing and for `infer_policy.py`.
+run the tests with `uv run --with pytest pytest tests/test_webster_cfg.py`.
 
-<!-- IMAGE — side-by-side render: walk model vs rollers model (or a collision-geom
-     visualization). One image here makes the model-variant story instant. -->
+## what it doesn't do
 
-## Project structure
-
-```
-src/mjlab_microduck/
-├── robot/
-│   ├── microduck/                    # MJCF exports, export configs, scenes, add_backlash.py
-│   └── microduck_constants.py        # robot cfgs, HOME frame, BAM actuator cfg
-├── actuator/friction_dr_bam.py       # BAM + friction DR + backlash encoder feedback
-├── tasks/
-│   ├── __init__.py                   # task registration (base + backlash variants)
-│   ├── mdp.py                        # rewards, events, observations, custom classes
-│   ├── backlash.py                   # make_backlash_variant() env-cfg wrapper
-│   └── microduck_*_env_cfg.py        # one cfg module per task family
-├── train_cli.py                      # `train` script (identical to mjlab's)
-├── train_hook.py                     # intercepts `train ... --hf-jobs`
-└── hf_jobs.py                        # Hugging Face Jobs submission
-```
-
-Conventions worth knowing:
-
-- The observation layout is shared across every policy (61-dim actor obs:
-  48 proprioception + commands `[twist(3), head_pose(4), body_pose(6)]`), which
-  is what makes runtime policy hot-swapping possible. Envs that don't use a
-  command slot zero-pad it rather than dropping it.
-- Unactuated joints are all named `passive_*` (roller wheels, backlash
-  hinges); actuators, joint observations and pose rewards select servo joints
-  with `^(?!passive_).*`.
-- Domain-randomization toggles are `ENABLE_*` booleans at the top of each
-  env cfg file.
-- Joint layout (14 servos): 0–4 left leg (hip_yaw, hip_roll, hip_pitch, knee,
-  ankle), 5–8 neck/head (neck_pitch, head_pitch, head_yaw, head_roll),
-  9–13 right leg.
-- The exporter bakes the observation normalizer into the ONNX graph — always
-  deploy ONNX produced by `scripts/export.py`, never a hand-converted
-  checkpoint, or the policy sees unnormalized observations at runtime.
-
-[AGENTS.md](AGENTS.md) documents the env-building workflow and the reward-design
-rules learned across the project (also aimed at AI coding agents working in
-this repo).
-
-## Publishing a policy
-
-`uv run publish` puts a policy on the Hugging Face Hub in the shape the robot's
-daemon loads: one `policy.onnx` with the observation normalizer baked in, a
-`manifest.json` following schema 2 of the
-[microduck policy manifest](https://github.com/pollen-robotics/microduck/blob/main/docs/policy-manifest.md),
-and a README saying how to run it. Anyone with a microduck can then install it
-with one command, no daemon release needed.
-
-```bash
-# From a wandb run — exports through the one safe path, then uploads
-uv run publish --task Mjlab-PoliteBow-Flat-MicroDuck \
-    --wandb-run-path <entity/project/run_id> --checkpoint 3000 \
-    --repo <user>/microduck-polite-bow --kind episodic --duration-s 4.0 \
-    --description "Bows from a two-foot stand and comes back up."
-
-# From an ONNX you already exported (validated, not re-exported)
-uv run publish --onnx output.onnx --repo <user>/microduck-flamingo \
-    --kind perpetual --unwind-s 1.5 --twist-help "[flag, side, 0]"
-
-# A new gait for a slot
-uv run publish --onnx output.onnx --repo <user>/microduck-my-walk --kind perpetual --slot walk
-
-# Ship a rollout video too: uploaded as replay.mp4, which the Hub's replay widget plays
-uv run scripts/render_policy.py output.onnx --seconds 10 --video media/bow.mp4
-uv run publish --onnx output.onnx --repo <user>/microduck-bow --kind episodic --duration-s 4.0 \
-    --video media/bow.mp4
-
-# A remix (warm-started / fine-tuned from someone's published policy): name the parent so the
-# model card sets `base_model` and the Hub links the two
-uv run publish --onnx output.onnx --repo <user>/microduck-deep-bow --kind episodic --duration-s 5.0 \
-    --base-model <owner>/microduck-polite-bow
-
-# See what would be uploaded without touching the Hub
-uv run publish --onnx output.onnx --repo <user>/microduck-bow --kind episodic --duration-s 4.0 --dry-run
-```
-
-Then on a robot:
-
-```bash
-sudo robotctl policy add polite-bow <user>/microduck-polite-bow   # episodic: length comes from the manifest
-sudo robotctl policy add flamingo <user>/microduck-flamingo --hold 5   # held pose: you pick how long
-sudo robotctl policy load walk <user>/microduck-my-walk                # gait: into the walk slot
-robotctl robot do polite-bow
-```
-
-What `--kind` means, and what each needs:
-
-- **episodic** — runs for `--duration-s` and returns itself to a standing pose
-  (kicks, roulade, a bow). Add `--chain` if holding the button should repeat it.
-- **perpetual** — runs until told otherwise. Two shapes:
-  - a **gait** (a new walk or stand): add `--slot walk` (or `stand`) and
-    nothing else; the owner installs it with `robotctl policy load walk <repo>`.
-  - a **held pose** (the flamingo): give `--unwind-s`, how long the daemon
-    drives the idle twist (`--idle`, zeros by default) before handing back to
-    the gait, so the robot is not let go of on one foot. The owner runs it as a
-    one-shot with `policy add ... --hold <seconds>`.
-
-Before anything is uploaded, `publish` checks the graph is `[1,61] -> [1,14]`
-(a 51-D legacy policy is refused with a message), runs it on plausible inputs
-and refuses NaNs or a constant output, fills the `training` block from git and
-wandb (task, commit, branch, dirty flag, run, checkpoint), and refuses to
-overwrite an existing `.onnx` in the repo without `--force`. Repos are created
-private; `--no-private` for public, `--tag v1` to tag the revision.
-
-Only constant-command policies are publishable this way. Phase-driven moves
-(the ground pick) and the posture-flag sit↔stand are driven by the daemon
-itself and live in the official set, `pollen-robotics/microduck-policies`.
-
-## Tests
-
-```bash
-uv run --with pytest pytest tests/
-```
-
-CPU-only config-invariant and reward-function regression tests — they lock in
-joint-index mappings, reward sign conventions, and NaN guards.
-
-## Related projects
-
-- [microduck](https://github.com/pollen-robotics/microduck) — the Microduck project home, including the onboard runtime that runs the exported policies
-- [mjlab](https://github.com/mujocolab/mjlab) — the training framework (MuJoCo Warp + rsl_rl)
-- [BAM](https://github.com/Rhoban/bam) — better actuator models, by Rhoban
-
-## License
-
-The code in this repository is licensed under the Apache License 2.0. See the [LICENSE](LICENSE) file for details.
-
-The 3D model files (the `.stl` meshes in `src/mjlab_microduck/robot/microduck/assets/`
-and `src/mjlab_microduck/robot/xl330_test_bench/assets/`) are licensed under
-[Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)](https://creativecommons.org/licenses/by-nc-sa/4.0/).
-See [LICENSE-MODELS.md](LICENSE-MODELS.md) for the exact scope and attribution.
+- it does not work at real gravity, and it isn't meant to.
+- no run-up. the approach is one staggered stance, because the reference spline
+  can't hold a real gait. adding 2-3 steps before the flip needs a different
+  reference (or a walking policy plus a handoff, which is a different project).
+- "stand still before the flip" isn't in here either: we tried, twice. the stand
+  pose isn't a static equilibrium at 0.2 g, so waiting is itself a skill, and an
+  unpaid pause loses to a cheap wobble. it lives in the git history, not in code.

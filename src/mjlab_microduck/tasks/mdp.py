@@ -22,11 +22,11 @@ from mjlab.utils.lab_api.math import matrix_from_quat, wrap_to_pi, quat_apply, q
 from rsl_rl.algorithms.ppo import PPO as _PPO
 
 # ---------------------------------------------------------------------------
-# Patch 1: RewardManager.compute — sanitize NaN rewards before they enter the
+# Patch 1: RewardManager.compute â€” sanitize NaN rewards before they enter the
 # PPO buffer.  mjlab computes rewards BEFORE resetting environments, so any
 # reward term operating on a NaN physics state returns NaN.  That NaN
-# propagates: NaN reward â†’ NaN advantage â†’ NaN loss â†’ NaN gradient â†’
-# NaN/negative std â†’ crash in torch.normal on the next mini-batch.
+# propagates: NaN reward Ã¢â€ â€™ NaN advantage Ã¢â€ â€™ NaN loss Ã¢â€ â€™ NaN gradient Ã¢â€ â€™
+# NaN/negative std Ã¢â€ â€™ crash in torch.normal on the next mini-batch.
 # ---------------------------------------------------------------------------
 _orig_reward_compute = _RewardManager.compute
 
@@ -41,10 +41,10 @@ def _nan_safe_reward_compute(self, dt: float) -> torch.Tensor:
 _RewardManager.compute = _nan_safe_reward_compute
 
 # ---------------------------------------------------------------------------
-# Patch 2: PPO.compute_returns — sanitize advantages before normalization.
-# At a sudden curriculum step (e.g. reward weight ×2.5) the value function is
-# badly wrong: all TD errors shift by the same amount, std(advantages) â†’ tiny,
-# and (A âˆ’ mean) / (std + 1e-8) â†’ huge.  That blows up the gradient for std,
+# Patch 2: PPO.compute_returns â€” sanitize advantages before normalization.
+# At a sudden curriculum step (e.g. reward weight Ã—2.5) the value function is
+# badly wrong: all TD errors shift by the same amount, std(advantages) Ã¢â€ â€™ tiny,
+# and (A Ã¢Ë†â€™ mean) / (std + 1e-8) Ã¢â€ â€™ huge.  That blows up the gradient for std,
 # which the optimizer then pushes below zero.  Zeroing NaN/Inf advantages
 # before normalization keeps them in a safe range.
 # ---------------------------------------------------------------------------
@@ -67,7 +67,7 @@ _PPO.compute_returns = _safe_compute_returns
 print("[mdp] Patches 1-2 active: NaN-safe reward/advantage")
 
 # ---------------------------------------------------------------------------
-# Patch 4: exporter_utils.get_base_metadata — the new microduck model has
+# Patch 4: exporter_utils.get_base_metadata â€” the new microduck model has
 # passive joints (jaw linkage closed via equality constraints) that are part
 # of the articulation but have no XML actuator.  The upstream exporter
 # iterates robot.joint_names (16) and indexes joint_name_to_ctrl_id (14),
@@ -115,7 +115,7 @@ print("[mdp] Patch 4 active: ONNX export filters passive_* joints")
 
 # Patch 5: warm start. MjlabOnPolicyRunner.load restores env.common_step_counter
 # (and rsl_rl restores the iteration) from the checkpoint so a RESUMED run keeps
-# its curricula. A WARM START loads another task's weights into a new task —
+# its curricula. A WARM START loads another task's weights into a new task â€”
 # there the restored counter (e.g. 90 000 from a 3750-iter walk) would jump
 # every step-based curriculum straight to its final stage (seen 2026-09-09:
 # fell_over disabled and all protection costs at full weight in iteration 1).
@@ -135,8 +135,8 @@ try:
             self.env.unwrapped.common_step_counter = 0
             self.current_learning_iteration = 0
             print(
-                f"[mdp] Patch 5: WARM START from {path} — common_step_counter "
-                f"{restored} â†’ 0, iteration â†’ 0 (curricula restart; weights/normalizer/optimizer kept)"
+                f"[mdp] Patch 5: WARM START from {path} â€” common_step_counter "
+                f"{restored} Ã¢â€ â€™ 0, iteration Ã¢â€ â€™ 0 (curricula restart; weights/normalizer/optimizer kept)"
             )
         return infos
 
@@ -161,8 +161,8 @@ def _servo_joint_ids(env: "ManagerBasedRlEnv", asset: Entity) -> list:
 
     All joint-index-based reward/event params in this module (``joint_indices``,
     ``target_overrides``, qpos-column math) are written against the canonical
-    14-servo layout. On models with extra unactuated joints — backlash hinges,
-    roller wheels, the jaw linkage, all named ``passive_*`` — the entity joint
+    14-servo layout. On models with extra unactuated joints â€” backlash hinges,
+    roller wheels, the jaw linkage, all named ``passive_*`` â€” the entity joint
     array is wider and interleaved, so raw indices would select the wrong
     joints. Index through this list to recover the servo-only view; on plain
     models it is the identity.
@@ -180,10 +180,10 @@ def _env_origin_z(env: "ManagerBasedRlEnv", env_ids: torch.Tensor) -> torch.Tens
     """Terrain height of each env's origin. Every spawn function that writes an
     ABSOLUTE trunk z must add this: on rough terrain (slope pyramids put the
     platform well above z=0) an absolute z of 0.05-0.09 m puts the robot inside
-    the terrain â†’ contact explosion â†’ returns/value/std blow up. This is what
+    the terrain Ã¢â€ â€™ contact explosion Ã¢â€ â€™ returns/value/std blow up. This is what
     killed the first rough+backlash velstand run (wy8gcaus, 2026-09-10): stable
-    until prone spawns switched on at iter 700, then value loss 0.6 â†’ 42 and
-    entropy 5 â†’ 33, in lockstep with prone_prob. Flat runs never noticed
+    until prone spawns switched on at iter 700, then value loss 0.6 Ã¢â€ â€™ 42 and
+    entropy 5 Ã¢â€ â€™ 33, in lockstep with prone_prob. Flat runs never noticed
     (origin z = 0)."""
     return env.scene.env_origins[env_ids.long(), 2]
 
@@ -240,7 +240,7 @@ def reset_with_forward_velocity(
     lo, hi = velocity_range
     vx = lo + torch.rand(n_warmstart, device=env.device) * (hi - lo)
 
-    # Build horizontal forward direction from yaw only — ignoring pitch/roll.
+    # Build horizontal forward direction from yaw only â€” ignoring pitch/roll.
     # IMPORTANT: read quaternion from qpos, NOT from root_link_quat_w.
     # root_link_quat_w reads xquat which requires sim.forward() to be current.
     # After reset_base writes a new yaw to qpos, xquat is still stale (old episode).
@@ -257,9 +257,9 @@ def reset_with_forward_velocity(
 
     asset.write_root_link_velocity_to_sim(velocities, env_ids=warmstart_ids)
 
-    # Spin wheels to match forward velocity — prevents instantaneous no-slip braking.
+    # Spin wheels to match forward velocity â€” prevents instantaneous no-slip braking.
     # Wheel radius = 0.0175 m (measured).
-    # All 4 wheels spin at +Ï‰ for forward motion (verified by test_wheel_direction.py).
+    # All 4 wheels spin at +Ãâ€° for forward motion (verified by test_wheel_direction.py).
     _WHEEL_RADIUS = 0.0175
     all_wheel_ids, _ = asset.find_joints(r"^passive_.*")
 
@@ -555,7 +555,7 @@ def _fallen_mask(
     gate_z_below: float,
     gate_tilt_above_deg: float,
 ) -> torch.Tensor:
-    """Per-env float mask: 1.0 where the robot counts as FALLEN — trunk height
+    """Per-env float mask: 1.0 where the robot counts as FALLEN â€” trunk height
     below `gate_z_below` OR tilt beyond `gate_tilt_above_deg`. Used to gate the
     recovery rewards so they only steer while actually fallen and contribute
     exactly zero during clean walking (no walk tax / bounce farming)."""
@@ -563,7 +563,7 @@ def _fallen_mask(
         asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
     )
     quat = asset.data.root_link_quat_w
-    # cos(tilt) = R22 = 1 - 2(qxÂ² + qyÂ²)
+    # cos(tilt) = R22 = 1 - 2(qxÃ‚Â² + qyÃ‚Â²)
     cos_tilt = 1.0 - 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
     fallen = (z < gate_z_below) | (cos_tilt < math.cos(math.radians(gate_tilt_above_deg)))
     return fallen.float()
@@ -578,7 +578,7 @@ def feet_air_time_upright(
     """velocity template feet_air_time, zeroed while FALLEN (tilt > gate).
 
     velstand: a robot lying on its trunk can still tap its feet rhythmically
-    through the air-time window — the observed "lies there shaking a leg"
+    through the air-time window â€” the observed "lies there shaking a leg"
     exploit. Air time is only meaningful upright.
     """
     from mjlab.tasks.velocity.mdp import feet_air_time as _template_air_time
@@ -592,15 +592,15 @@ def upright_progress(
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Potential-based upright shaping: Î”cos(tilt) per step.
+    """Potential-based upright shaping: ÃŽâ€cos(tilt) per step.
 
     Pays for PROGRESS toward upright, charges for progress toward fallen, and
-    pays exactly ZERO for holding any pose — so no state can farm it (the gated
+    pays exactly ZERO for holding any pose â€” so no state can farm it (the gated
     state-reward it replaces was farmed from sitting, lying flat, and a
     head-tripod lean across three velstand runs). Potential-based shaping is
     policy-invariant (Ng et al.): it accelerates learning of recovery without
-    creating new optima. A full proneâ†’stand recovery collects Î”â‰ˆ+1 total
-    (× weight); a fall costs the same on the way down.
+    creating new optima. A full proneÃ¢â€ â€™stand recovery collects ÃŽâ€Ã¢â€°Ë†+1 total
+    (Ã— weight); a fall costs the same on the way down.
     """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
@@ -622,14 +622,14 @@ def height_progress(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     ceiling: float = 0.115,
 ) -> torch.Tensor:
-    """Potential-based height shaping: Î” min(trunk z, ceiling) per step.
+    """Potential-based height shaping: ÃŽâ€ min(trunk z, ceiling) per step.
 
     The z-axis companion to ``upright_progress`` (velstand crouch-endpoint
-    lesson): the last mile of a recovery — extending the knees out of a deep
-    crouch — is mostly a HEIGHT change at modest tilt, exactly where the
-    Gaussian upright/pose rewards are flat and Î”cos(tilt) is tiny. Rising pays,
+    lesson): the last mile of a recovery â€” extending the knees out of a deep
+    crouch â€” is mostly a HEIGHT change at modest tilt, exactly where the
+    Gaussian upright/pose rewards are flat and ÃŽâ€cos(tilt) is tiny. Rising pays,
     falling charges, holding pays zero, so gait bobbing nets zero and nothing
-    can farm it. Capped at ``ceiling`` (just below full-stand trunk z â‰ˆ 0.117)
+    can farm it. Capped at ``ceiling`` (just below full-stand trunk z Ã¢â€°Ë† 0.117)
     so hopping above stance height pays nothing extra.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -655,15 +655,15 @@ def fallen_state_penalty(
 ) -> torch.Tensor:
     """1.0 while FALLEN (weight it negative): a flat per-step tax on staying
     down. Without it, lying still is ~0/step while attempting recovery costs
-    action-rate/torque penalties — waiting for the fallen_too_long recycle was
+    action-rate/torque penalties â€” waiting for the fallen_too_long recycle was
     the rational policy. (Penalties on bad states are safe; it's POSITIVE
     rewards gated on bad states that get farmed.)
 
     With ``release_*`` set, the tax has HYSTERESIS (velstand crouch-endpoint
     lesson): a fall arms it and it keeps paying until the robot is genuinely
     up (tilt < release_tilt AND z > release_z), not merely under the arming
-    gate. Without it, a crouch just below the 40Â° gate is a zero-cost rest
-    state — recoveries learned to park there instead of finishing the stand.
+    gate. Without it, a crouch just below the 40Ã‚Â° gate is a zero-cost rest
+    state â€” recoveries learned to park there instead of finishing the stand.
     Arms only on a genuine fall, so gait-cycle tilt wobble is never taxed."""
     asset: Entity = env.scene[asset_cfg.name]
     fallen = _fallen_mask(env, asset, 0.0, gate_tilt_above_deg).bool()
@@ -697,7 +697,7 @@ def recovery_success(
     up_z: float = 0.105,
 ) -> torch.Tensor:
     """One-shot bounty on a COMPLETED recovery: fires on the frame where an env
-    that has been fallen (tilt > fallen_tilt for â‰¥ min_fallen_s) becomes
+    that has been fallen (tilt > fallen_tilt for Ã¢â€°Â¥ min_fallen_s) becomes
     genuinely upright (tilt < up_tilt AND trunk z > up_z). Hysteresis: re-arms
     only by being fallen again, so oscillating around the gate pays nothing.
     Gives the sparse-but-strong endpoint gradient the dense gated terms lack.
@@ -725,13 +725,13 @@ def recovery_success(
     return fired.float()
 
 
-# â”€â”€ VelStand / protective fall: servo-protection costs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬ VelStand / protective fall: servo-protection costs Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # What breaks an XL330 (plastic gear train, ~288:1): (1) a limb back-driven
-# fast by an impact — even torque-off, the rotor inertia reflected through
-# 288Â² makes the gears see the spike, so joint ACCELERATION at contact is the
-# damage proxy; (2) stall — a limb pinned under the body while the servo pushes
+# fast by an impact â€” even torque-off, the rotor inertia reflected through
+# 288Ã‚Â² makes the gears see the spike, so joint ACCELERATION at contact is the
+# damage proxy; (2) stall â€” a limb pinned under the body while the servo pushes
 # at max torque strips teeth / overheats; (3) the housing itself striking the
-# floor. All three costs below return >= 0 (mjlab-style) â†’ NEGATIVE weight, and
+# floor. All three costs below return >= 0 (mjlab-style) Ã¢â€ â€™ NEGATIVE weight, and
 # are ~0 during clean walking, so they price only falls and bad recoveries.
 
 
@@ -743,12 +743,12 @@ def servo_stall_penalty(
 ) -> torch.Tensor:
     """Number of servos pushing hard against something that does not move.
 
-    A servo is "stalled" when |actuator torque| > ``torque_thresh`` (NÂ·m) AND
+    A servo is "stalled" when |actuator torque| > ``torque_thresh`` (NÃ‚Â·m) AND
     |joint velocity| < ``vel_thresh`` (rad/s). BAM's voltage-bounded torque
-    saturates at vin·kt/R ≈ 0.85–1.07 N·m over the trained vin range; a
-    quasi-static stand loads the knees at a few 1e-2 NÂ·m, so 0.4 fires only
+    saturates at vinÂ·kt/R â‰ˆ 0.85â€“1.07 NÂ·m over the trained vin range; a
+    quasi-static stand loads the knees at a few 1e-2 NÃ‚Â·m, so 0.4 fires only
     when the servo is genuinely fighting a pin/jam. Returns the per-step count
-    (>= 0) — weight it negatively.
+    (>= 0) â€” weight it negatively.
     """
     asset: Entity = env.scene[asset_cfg.name]
     torque = torch.nan_to_num(asset.data.actuator_force, nan=0.0)
@@ -766,11 +766,11 @@ def servo_acc_spike_penalty(
     difference of joint velocity at the control rate.
 
     Impact back-driving is what loads the gear train (reflected rotor inertia);
-    a CPU baseline of pushed falls peaks at 450–550 rad/s² on the servo joints
+    a CPU baseline of pushed falls peaks at 450â€“550 rad/sÂ² on the servo joints
     in EVERY strategy (hold / partial limp / torque-off), so the policy's lever
     is how and where it lands. State lives on the env; the reset step is zeroed
     so a new episode's first frame cannot bill the previous episode's velocity.
-    Returns >= 0 (rad/s² above threshold) — weight it negatively.
+    Returns >= 0 (rad/sÂ² above threshold) â€” weight it negatively.
     """
     asset: Entity = env.scene[asset_cfg.name]
     vel = torch.nan_to_num(_servo_joint_vel(env, asset), nan=0.0)
@@ -801,10 +801,10 @@ def action_rate_l2_fallen_scaled(
     Protective-fall velstand run 1 (2026-09-09) lesson: warm-starting from the
     deployed walk pins action_rate at its final weight (-1.0, the largest cost in
     the stack, -1.5..-2/step) from step 0. Against a flat -0.5 fallen tax, any
-    get-up attempt then costs more than lying still — the attempt-tax freeze:
+    get-up attempt then costs more than lying still â€” the attempt-tax freeze:
     0 recoveries in 800 iters, fallen action rate 1/5 of upright. The walk needs
     its full smoothness tax; the fallen robot needs to be allowed to try. Returns
-    >= 0 â†’ negative weight, same as action_rate_l2.
+    >= 0 Ã¢â€ â€™ negative weight, same as action_rate_l2.
     """
     asset: Entity = env.scene[asset_cfg.name]
     base = torch.sum(torch.square(env.action_manager.action - env.action_manager.prev_action), dim=1)
@@ -817,7 +817,7 @@ def joint_torque_rate_l2_fallen_scaled(
     gate_tilt_above_deg: float = 40.0,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """joint_torque_rate_l2 × ``fallen_scale`` while fallen (see action_rate_l2_fallen_scaled)."""
+    """joint_torque_rate_l2 Ã— ``fallen_scale`` while fallen (see action_rate_l2_fallen_scaled)."""
     asset: Entity = env.scene[asset_cfg.name]
     return joint_torque_rate_l2(env, asset_cfg) * _fallen_scale(env, asset, fallen_scale, gate_tilt_above_deg)
 
@@ -828,14 +828,14 @@ def body_upright_linear(
     gate_z_below: float | None = None,
     gate_tilt_above_deg: float = 40.0,
 ) -> torch.Tensor:
-    """Linear reward for body uprightness — provides gradient at every tilt angle.
+    """Linear reward for body uprightness â€” provides gradient at every tilt angle.
 
     Returns +1 when fully upright, 0 when horizontal (prone/supine), -1 when inverted.
     Unlike flat_orientation (Gaussian), this has non-zero gradient everywhere, so the
     robot always has a signal to rotate toward upright even when starting from prone.
 
     Computed as the z-component of the body's local Z-axis expressed in world frame,
-    which equals R[2,2] = 1 - 2*(qxÂ² + qyÂ²) for quaternion [w, x, y, z].
+    which equals R[2,2] = 1 - 2*(qxÃ‚Â² + qyÃ‚Â²) for quaternion [w, x, y, z].
     """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w  # (N, 4): [w, x, y, z]
@@ -854,7 +854,7 @@ def body_upright_gaussian(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     std: float = 0.1,
 ) -> torch.Tensor:
-    """Gaussian reward on tilt magnitude — sharp pull toward fully vertical.
+    """Gaussian reward on tilt magnitude â€” sharp pull toward fully vertical.
 
     Complements ``body_upright_linear`` (which is ``cos(tilt)`` and whose
     gradient ``sin(tilt)`` *vanishes* at the target). This Gaussian's
@@ -862,14 +862,14 @@ def body_upright_gaussian(
     creates a strong differential pull in the regime where the linear
     version is weakest.
 
-    Uses ``2*(qxÂ² + qyÂ²) = 1 - cos(tilt) â‰ˆ tiltÂ²/2`` as a tilt-squared
-    proxy and applies ``exp(-tiltÂ²/stdÂ²)``. Default std=0.1 rad â‰ˆ 5.7Â°.
+    Uses ``2*(qxÃ‚Â² + qyÃ‚Â²) = 1 - cos(tilt) Ã¢â€°Ë† tiltÃ‚Â²/2`` as a tilt-squared
+    proxy and applies ``exp(-tiltÃ‚Â²/stdÃ‚Â²)``. Default std=0.1 rad Ã¢â€°Ë† 5.7Ã‚Â°.
     """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
     qx = quat[:, 1]
     qy = quat[:, 2]
-    tilt_sq = 2.0 * (qx * qx + qy * qy)  # â‰ˆ 1 âˆ’ cos(tilt); small-angle: tiltÂ²/2
+    tilt_sq = 2.0 * (qx * qx + qy * qy)  # Ã¢â€°Ë† 1 Ã¢Ë†â€™ cos(tilt); small-angle: tiltÃ‚Â²/2
     return torch.exp(-tilt_sq / (std * std))
 
 
@@ -884,7 +884,7 @@ def upright_gaussian_at_height(
 
     Full Gaussian-upright reward when ``z >= height_high``, zero when
     ``z <= height_low``, smoothstep in between. Use this when the upright
-    incentive should only apply at the target standing height — otherwise
+    incentive should only apply at the target standing height â€” otherwise
     the policy can find a "crouch low and vertical" local optimum that
     collects upright reward without ever rising.
     """
@@ -910,23 +910,23 @@ def body_ang_vel_at_height(
     tilt_full_deg: float | None = None,
     tilt_zero_deg: float = 45.0,
 ) -> torch.Tensor:
-    """Trunk ``sum(Ï‰_xyÂ²)`` penalty gated by trunk z (and optionally tilt).
+    """Trunk ``sum(Ãâ€°_xyÃ‚Â²)`` penalty gated by trunk z (and optionally tilt).
 
-    Height-gated arrival damper: zero below ``height_low`` (ground recovery —
+    Height-gated arrival damper: zero below ``height_low`` (ground recovery â€”
     flips/rolls need large trunk rotation and must stay free), full above
     ``height_high``. Same formula as mjlab's body_angular_velocity_penalty
-    (world-frame Ï‰_xy, z-rotation free) but returns the gated POSITIVE cost;
+    (world-frame Ãâ€°_xy, z-rotation free) but returns the gated POSITIVE cost;
     use a negative weight.
 
     ``tilt_full_deg`` (optional but STRONGLY recommended): additionally gate
-    by tilt — full cost only when tilt ≤ tilt_full_deg, zero when
-    â‰¥ tilt_zero_deg, smoothstep between. LESSON (2026-07 run that broke
+    by tilt â€” full cost only when tilt â‰¤ tilt_full_deg, zero when
+    Ã¢â€°Â¥ tilt_zero_deg, smoothstep between. LESSON (2026-07 run that broke
     front-recovery): with a height gate alone, the final straighten of a
-    bent-over rise (tilt 60Â°â†’0 happening INSIDE the z gate) is itself a
-    large trunk rotation — taxing it builds a reward wall right before the
+    bent-over rise (tilt 60Ã‚Â°Ã¢â€ â€™0 happening INSIDE the z gate) is itself a
+    large trunk rotation â€” taxing it builds a reward wall right before the
     finish, and the policy parks bent-over below the gate instead. With the
     tilt gate, the approach TO vertical is free; only residual wobble
-    AROUND vertical (the overshootâ†’tipâ†’retry oscillation) is damped.
+    AROUND vertical (the overshootÃ¢â€ â€™tipÃ¢â€ â€™retry oscillation) is damped.
     """
     asset = env.scene[asset_cfg.name]
     ang_vel = asset.data.body_link_ang_vel_w[:, asset_cfg.body_ids, :].squeeze(1)
@@ -961,9 +961,9 @@ def standing_composite_score(
 ) -> torch.Tensor:
     """Smooth multiplicative goal-state score (product of three Gaussians).
 
-    Returns ``height_score * upright_score * pose_score``, each âˆˆ [0, 1].
+    Returns ``height_score * upright_score * pose_score``, each Ã¢Ë†Ë† [0, 1].
     Because the factors *multiply*, a deficiency in any one term collapses
-    the whole reward — the policy can't claim 80% of this by being perfect
+    the whole reward â€” the policy can't claim 80% of this by being perfect
     on 2-of-3. Gradient is non-zero everywhere, so the score works during
     the rise (not just at the goal like a binary bonus would).
 
@@ -1010,7 +1010,7 @@ def standing_success_bonus(
     Creates a discrete goal-state attractor that gradient-based pose/upright/
     height rewards can't fully match by themselves. Surrounding compromises
     (lean trunk to balance head-forward CoM, park 1cm short of target z,
-    etc.) collect partial gradient credit but ZERO bonus — the bonus is
+    etc.) collect partial gradient credit but ZERO bonus â€” the bonus is
     available only at the true goal state, so it changes the policy's
     relative preference once the rest of the rewards have brought it close.
     """
@@ -1054,8 +1054,8 @@ def com_upward_velocity(
     incentive to keep squatting to farm upward-velocity reward.
 
     ``max_vz`` (optional): cap the rewarded velocity. Uncapped, the reward is
-    proportional to vz, which pays MORE per step for an explosive launch —
-    a violent-rise incentive. With a cap, any rise â‰¥ max_vz earns the same,
+    proportional to vz, which pays MORE per step for an explosive launch â€”
+    a violent-rise incentive. With a cap, any rise Ã¢â€°Â¥ max_vz earns the same,
     so the gentlest rise that reaches the cap is optimal (the |a_z| penalty
     then picks the smooth one). The bootstrap property is preserved: any
     upward motion still pays immediately.
@@ -1070,7 +1070,7 @@ def com_upward_velocity(
     reward = torch.clamp(vz, min=0.0, max=max_vz) * below_target
     if gate_z_below is not None:
         # Recovery-gated (velstand): without the gate this pays for dip-and-rise
-        # during gait whenever the trunk crosses max_height â†’ bounce incentive.
+        # during gait whenever the trunk crosses max_height Ã¢â€ â€™ bounce incentive.
         reward = reward * _fallen_mask(env, asset, gate_z_below, gate_tilt_above_deg)
     return reward
 
@@ -1123,13 +1123,13 @@ def robot_state_is_nan(
     but standard mjlab rewards can still be NaN here. One NaN reward is
     tolerable because done=True prevents it propagating backward through GAE.
 
-    Couvre TOUT l'état physique, pas seulement joint_pos : la divergence du
+    Couvre TOUT l'Ã©tat physique, pas seulement joint_pos : la divergence du
     contact fait souvent exploser le FREE-JOINT de base (position/orientation/
-    vitesse) ou les ROUES passives, pas les joints actionnés. Ces quantités
+    vitesse) ou les ROUES passives, pas les joints actionnÃ©s. Ces quantitÃ©s
     alimentent des termes d'obs critic (base_lin_vel, base_ang_vel,
     projected_gravity, wheel_vel) ; si on ne les surveille pas, l'env ne se
-    reset pas et le NaN atteint l'obs â†’ le check_nan de rsl_rl tue tout
-    l'entraînement. On teste la non-finitude (NaN ET inf, l'inf devenant NaN en
+    reset pas et le NaN atteint l'obs Ã¢â€ â€™ le check_nan de rsl_rl tue tout
+    l'entraÃ®nement. On teste la non-finitude (NaN ET inf, l'inf devenant NaN en
     aval lors de la normalisation de projected_gravity).
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -1144,7 +1144,7 @@ def robot_state_is_nan(
     # Contact FORCES can blow up a step before qpos/qvel do: MuJoCo resolves a
     # degenerate contact into an inf/NaN impulse while the integrated state is
     # still finite. That force feeds the critic-only `foot_contact_forces` obs
-    # (sign(F)*log1p(|F|)), which the state checks above do NOT cover — so the
+    # (sign(F)*log1p(|F|)), which the state checks above do NOT cover â€” so the
     # env was not reset and the NaN reached the runner's check_nan, killing the
     # whole run (crash 2026-08-21, Velocity2-Rough-Backlash with hfield slopes).
     for name in sensor_names:
@@ -1163,11 +1163,11 @@ def root_height_below(
 ) -> torch.Tensor:
     """Terminate when the trunk drops below ``min_height`` in world z.
 
-    Utilisé par roller_slope comme « tombé dans le vide » : le terrain a un
+    UtilisÃ© par roller_slope comme Â« tombÃ© dans le vide Â» : le terrain a un
     plat de sortie au bas de la rampe, donc une descente normale ne passe
     jamais sous le niveau du plat de sortie le plus bas. Choisir min_height
-    en dessous de ce niveau => la terminaison ne se déclenche que si le robot
-    quitte le solide et chute dans le vide. Indépendant de la géométrie exacte
+    en dessous de ce niveau => la terminaison ne se dÃ©clenche que si le robot
+    quitte le solide et chute dans le vide. IndÃ©pendant de la gÃ©omÃ©trie exacte
     de la rampe (longueur/pente).
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -1179,13 +1179,13 @@ def descent_speed_reward(
     cap: float = 0.8,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Récompense la vitesse d'avance vers le BAS de la pente (monde +x).
+    """RÃ©compense la vitesse d'avance vers le BAS de la pente (monde +x).
 
-    La rampe descend en +x, donc la vitesse linéaire monde en x mesure la
-    progression de descente. Plafonnée à ``cap`` m/s : encourage à se laisser
-    glisser sans pousser à dévaler de plus en plus vite. Nulle si le robot
-    recule/remonte (vx < 0). Sans cette récompense, l'optimum est de rester
-    immobile et droit (le robot Â« freine Â» au lieu de glisser). NaN-safe.
+    La rampe descend en +x, donc la vitesse linÃ©aire monde en x mesure la
+    progression de descente. PlafonnÃ©e Ã  ``cap`` m/s : encourage Ã  se laisser
+    glisser sans pousser Ã  dÃ©valer de plus en plus vite. Nulle si le robot
+    recule/remonte (vx < 0). Sans cette rÃ©compense, l'optimum est de rester
+    immobile et droit (le robot Ã‚Â« freine Ã‚Â» au lieu de glisser). NaN-safe.
     """
     asset: Entity = env.scene[asset_cfg.name]
     vx = torch.nan_to_num(
@@ -1201,13 +1201,13 @@ def reset_rolling_entry(
     wheel_radius: float = 0.0175,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> None:
-    """Départ en ROULEMENT sans glissement (élan aux roues).
+    """DÃ©part en ROULEMENT sans glissement (Ã©lan aux roues).
 
-    Tire une vitesse d'avance v par env ; met la vitesse LINÉAIRE de base (x
+    Tire une vitesse d'avance v par env ; met la vitesse LINÃ‰AIRE de base (x
     monde) = v ET la vitesse de ROTATION des 4 roues passives = v / r, donc
-    ω·r = v => zéro glissement au contact. Évite l'à-coup de l'ancienne poussée
+    Ï‰Â·r = v => zÃ©ro glissement au contact. Ã‰vite l'Ã -coup de l'ancienne poussÃ©e
     base-seule (base qui bouge, roues immobiles = patinage brutal au 1er pas).
-    À exécuter APRÈS reset_base (qui pose la base ; ne plus lui donner de
+    Ã€ exÃ©cuter APRÃˆS reset_base (qui pose la base ; ne plus lui donner de
     velocity_range).
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -1237,14 +1237,14 @@ def wheel_glide_reward(
     cap_speed: float = 0.35,
     wheel_radius: float = 0.0175,
 ) -> torch.Tensor:
-    """Récompense le ROULEMENT des roues vers l'avant (glisse), plafonné.
+    """RÃ©compense le ROULEMENT des roues vers l'avant (glisse), plafonnÃ©.
 
-    Contrairement à descent_speed (vitesse de la BASE, qu'on peut atteindre en
-    "courant"/poussant), on récompense la rotation des ROUES passives = vraie
-    glisse par roulement. Indépendant de toute commande (la tâche pente a une
-    commande nulle : la glisse vient de la gravité). Plafonné à ``cap_speed``
-    (m/s de vitesse de roulement) -> AUCUNE incitation à accélérer au-delà ; nul
-    si les roues reculent (remontée). NaN-safe.
+    Contrairement Ã  descent_speed (vitesse de la BASE, qu'on peut atteindre en
+    "courant"/poussant), on rÃ©compense la rotation des ROUES passives = vraie
+    glisse par roulement. IndÃ©pendant de toute commande (la tÃ¢che pente a une
+    commande nulle : la glisse vient de la gravitÃ©). PlafonnÃ© Ã  ``cap_speed``
+    (m/s de vitesse de roulement) -> AUCUNE incitation Ã  accÃ©lÃ©rer au-delÃ  ; nul
+    si les roues reculent (remontÃ©e). NaN-safe.
     """
     asset: Entity = env.scene["robot"]
     lf, _ = asset.find_joints("passive_LF_?wheel")
@@ -1323,11 +1323,11 @@ def crouch_height_target(
     hold_lo: float = 0.375,
     hold_hi: float = 0.625,
 ) -> torch.Tensor:
-    """Cible de hauteur du tronc « en trapèze » le long de la phase [0,1).
+    """Cible de hauteur du tronc Â« en trapÃ¨ze Â» le long de la phase [0,1).
 
-    phase âˆˆ [0, hold_lo)      : descente   height_high -> height_low
-    phase âˆˆ [hold_lo, hold_hi): palier      height_low   (la glisse accroupie)
-    phase ∈ [hold_hi, 1.0)    : remontée    height_low  -> height_high
+    phase Ã¢Ë†Ë† [0, hold_lo)      : descente   height_high -> height_low
+    phase Ã¢Ë†Ë† [hold_lo, hold_hi): palier      height_low   (la glisse accroupie)
+    phase âˆˆ [hold_hi, 1.0)    : remontÃ©e    height_low  -> height_high
 
     Args:
         phase: (B,) phase par env, dans [0, 1).
@@ -1335,7 +1335,7 @@ def crouch_height_target(
         height_high: hauteur du tronc debout (m).
         hold_lo, hold_hi: bornes du palier bas en fraction de phase.
     Returns:
-        (B,) hauteur-cible en mètres.
+        (B,) hauteur-cible en mÃ¨tres.
     """
     descend = phase < hold_lo
     hold = (phase >= hold_lo) & (phase < hold_hi)
@@ -1361,10 +1361,10 @@ def crouch_glide_reward_from_values(
     hold_hi: float = 0.625,
     std: float = 0.02,
 ) -> torch.Tensor:
-    """Récompense gaussienne du suivi de la cible de hauteur (fonction pure).
+    """RÃ©compense gaussienne du suivi de la cible de hauteur (fonction pure).
 
-    Décode la phase depuis [cos, sin] puis compare la hauteur mesurée à la
-    cible-trapèze. Retourne exp(-((h - cible)/std)^2) ∈ (0, 1].
+    DÃ©code la phase depuis [cos, sin] puis compare la hauteur mesurÃ©e Ã  la
+    cible-trapÃ¨ze. Retourne exp(-((h - cible)/std)^2) âˆˆ (0, 1].
     """
     phase = (torch.atan2(cmd_sin, cmd_cos) / (2 * torch.pi)) % 1.0
     target = crouch_height_target(phase, height_low, height_high, hold_lo, hold_hi)
@@ -1383,7 +1383,7 @@ def crouch_glide_height_by_phase(
 ) -> torch.Tensor:
     """Reward principale : suit la cible de hauteur du tronc le long de la phase.
 
-    La hauteur du CoM est calculée comme dans `com_height_target` (world z moins
+    La hauteur du CoM est calculÃ©e comme dans `com_height_target` (world z moins
     l'origine du terrain, nan->0). La phase provient de la commande GroundPick.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -1402,10 +1402,10 @@ def forward_speed_reward(
     vel_ref: float = 0.2,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Récompense la vitesse avant du tronc (conserver l'élan / ne pas freiner).
+    """RÃ©compense la vitesse avant du tronc (conserver l'Ã©lan / ne pas freiner).
 
-    Indépendante de la commande (la commande porte la phase, pas la vitesse).
-    tanh(clamp(vx, 0)/vel_ref) → sature à ~1, ne récompense jamais reculer.
+    IndÃ©pendante de la commande (la commande porte la phase, pas la vitesse).
+    tanh(clamp(vx, 0)/vel_ref) â†’ sature Ã  ~1, ne rÃ©compense jamais reculer.
     """
     asset: Entity = env.scene[asset_cfg.name]
     vx = asset.data.root_link_lin_vel_b[:, 0]
@@ -1418,7 +1418,7 @@ def crouch_pose_blend(
     hold_end: float,
     rise_end: float,
 ) -> torch.Tensor:
-    """Blend 0..1 le long de la phase [0,1) — 0 = pose debout, 1 = pose accroupie.
+    """Blend 0..1 le long de la phase [0,1) â€” 0 = pose debout, 1 = pose accroupie.
 
     [0, descent_end)      : 0 -> 1  (se baisser)
     [descent_end, hold_end): 1      (bas / accroupi)
@@ -1490,7 +1490,7 @@ def crouch_glide_pose_by_phase(
 
     Directive reward: tells the robot the exact joint configuration to be in at
     each phase. Standing back up (target = stand_pose) is rewarded exactly like
-    crouching (target = crouch_pose) — symmetric by construction.
+    crouching (target = crouch_pose) â€” symmetric by construction.
     """
     cur, target = _crouch_pose_error(
         env, asset_cfg, command_name, crouch_pose or {},
@@ -1511,7 +1511,7 @@ def crouch_glide_pose_l1(
 ) -> torch.Tensor:
     """L1 bootstrap toward the phase-interpolated crouch pose (negative penalty).
 
-    Constant gradient everywhere — gives the policy a direction to the target
+    Constant gradient everywhere â€” gives the policy a direction to the target
     pose even when the Gaussian above has saturated to ~0 far from it.
     """
     cur, target = _crouch_pose_error(
@@ -1531,12 +1531,12 @@ def crouch_forward_lean(
     rise_end: float = 0.60,
     asset_cfg: SceneEntityCfg = SceneEntityCfg("robot", body_names=("trunk_base",)),
 ) -> torch.Tensor:
-    """Léger penché AVANT du tronc pendant l'accroupi (gaté par le blend crouch).
+    """LÃ©ger penchÃ© AVANT du tronc pendant l'accroupi (gatÃ© par le blend crouch).
 
-    Contre la bascule arrière induite par la flexion rapide des hanches. Proxy de
-    pitch = projected_gravity_b[:,0] (positif = vers l'avant, vérifié). La porte
-    (blend) vaut 1 pendant descente+bas, 0 debout â†’ ne biaise QUE l'accroupi.
-    target_pitch petit = "de très peu".
+    Contre la bascule arriÃ¨re induite par la flexion rapide des hanches. Proxy de
+    pitch = projected_gravity_b[:,0] (positif = vers l'avant, vÃ©rifiÃ©). La porte
+    (blend) vaut 1 pendant descente+bas, 0 debout Ã¢â€ â€™ ne biaise QUE l'accroupi.
+    target_pitch petit = "de trÃ¨s peu".
     """
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
@@ -1614,19 +1614,19 @@ def feet_flat_penalty(
     maps to [0,0,-1] in site frame (xy=0, penalty=0). Any tilt rotates Z away
     from world-up, giving nonzero xy components.
 
-    Max value â‰ˆ 2.0 per foot (foot fully sideways), total â‰ˆ 4.0.
+    Max value Ã¢â€°Ë† 2.0 per foot (foot fully sideways), total Ã¢â€°Ë† 4.0.
 
     When ``sensor_name`` is given, each foot's penalty is GATED by that foot's own
     ground contact: the airborne (swing) foot is free to tilt, only the stance
     blade is asked to stay flat (so its wheels keep gripping). Without this gate
-    the penalty punishes the recovery-foot lift a stride needs — it is minimised
+    the penalty punishes the recovery-foot lift a stride needs â€” it is minimised
     by keeping BOTH blades flat on the ground, i.e. the swizzle. Assumes the site
     order (left, right) matches the sensor slot order (ankle_l_v1,
-    ankle_r_v1) — both left-first in this model.
+    ankle_r_v1) â€” both left-first in this model.
 
     Bug note: must normalize gravity PER ENV with dim=-1. Using torch.norm()
-    without dim computes a scalar over all envs × 3 dims, making the vector
-    ~1/sqrt(num_envs) in magnitude â†’ penalty ~num_envs times too small.
+    without dim computes a scalar over all envs Ã— 3 dims, making the vector
+    ~1/sqrt(num_envs) in magnitude Ã¢â€ â€™ penalty ~num_envs times too small.
     """
     from mjlab.utils.lab_api.math import quat_apply_inverse
     import torch.nn.functional as F
@@ -1638,7 +1638,7 @@ def feet_flat_penalty(
     per_foot = torch.zeros(env.num_envs, foot_quats.shape[1], device=env.device)
     for i in range(foot_quats.shape[1]):
         proj = quat_apply_inverse(foot_quats[:, i, :], gravity_w_n)  # (B, 3)
-        per_foot[:, i] = torch.sum(torch.square(proj[:, :2]), dim=1)  # xyÂ² only
+        per_foot[:, i] = torch.sum(torch.square(proj[:, :2]), dim=1)  # xyÃ‚Â² only
 
     if sensor_name is not None:
         from mjlab.sensor import ContactSensor
@@ -1656,22 +1656,22 @@ def feet_tiptoe_alignment(
     command_name: str = "twist",
     command_threshold: float = 0.01,
 ) -> torch.Tensor:
-    """Reward each foot site's local x-axis pointing downward — tiptoe stance.
+    """Reward each foot site's local x-axis pointing downward â€” tiptoe stance.
 
     When flat, foot site x points roughly forward (horizontal). Pitching the
     foot forward (heel up, toe down) rotates x toward world -Z. We reward the
     z-component of the foot x-axis being -1 (perfectly downward).
 
-    Per foot: alignment âˆˆ [-1, 1], summed over both feet âˆˆ [-2, 2].
+    Per foot: alignment Ã¢Ë†Ë† [-1, 1], summed over both feet Ã¢Ë†Ë† [-2, 2].
 
     Gated on |vel_cmd_xy| > command_threshold so the policy isn't required to
-    stand on tiptoes at rest — only while walking. The companion
+    stand on tiptoes at rest â€” only while walking. The companion
     feet_flat_penalty is NOT used in this task; the two would fight.
     """
     asset: Entity = env.scene[asset_cfg.name]
     quats = asset.data.site_quat_w[:, asset_cfg.site_ids, :]  # (B, N, 4) [w, x, y, z]
     w, qx, qy, qz = quats[:, :, 0], quats[:, :, 1], quats[:, :, 2], quats[:, :, 3]
-    x_axis_z = 2.0 * (qx * qz - w * qy)  # (B, N) — z-component of local x-axis in world
+    x_axis_z = 2.0 * (qx * qz - w * qy)  # (B, N) â€” z-component of local x-axis in world
     alignment = (-x_axis_z).sum(dim=-1)  # +1 per foot when pointing straight down
 
     cmd = env.command_manager.get_command(command_name)
@@ -1705,8 +1705,8 @@ def neck_joint_pos_l2(
     SceneEntityCfg singleton is reused across robots with different joint layouts
     (e.g. walk robot vs rollers robot where passive wheels shift neck indices).
 
-    ``pattern`` sélectionne les joints comptés (défaut : toute la nuque + la tête).
-    La tâche spin passe un motif qui EXCLUT `head_yaw`, pour laisser la tête servir
+    ``pattern`` sÃ©lectionne les joints comptÃ©s (dÃ©faut : toute la nuque + la tÃªte).
+    La tÃ¢che spin passe un motif qui EXCLUT `head_yaw`, pour laisser la tÃªte servir
     de volant d'inertie au lancement de la rotation.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -1801,7 +1801,7 @@ def body_impact_cost(
         threshold: Contact force (N) below which no penalty is applied.
 
     Returns:
-        Penalty tensor (num_envs,) — N above threshold per step.
+        Penalty tensor (num_envs,) â€” N above threshold per step.
     """
     if sensor_name not in env.scene.sensors:
         return torch.zeros(env.num_envs, device=env.device)
@@ -1825,10 +1825,10 @@ def wheel_speed_reward(
     All 4 wheels spin positive for forward motion (verified visually).
     tanh saturation at vel_scale m/s equivalent prevents runaway.
 
-    - ``bidirectional=False`` (default): forward only — reward forward spin for
+    - ``bidirectional=False`` (default): forward only â€” reward forward spin for
       cmd_x > 0, silent otherwise (cmd_x < 0 handled by the braking reward).
-    - ``bidirectional=True``: reward wheel spin in the COMMANDED direction —
-      forward for cmd_x > 0, backward for cmd_x < 0 — with magnitude |cmd_x|.
+    - ``bidirectional=True``: reward wheel spin in the COMMANDED direction â€”
+      forward for cmd_x > 0, backward for cmd_x < 0 â€” with magnitude |cmd_x|.
       Lets cmd_x < 0 mean "go backward" instead of "brake".
     """
     cmd_x = env.command_manager.get_command(command_name)[:, 0]  # (B,)
@@ -1860,11 +1860,11 @@ def coasting_reward(
 ) -> torch.Tensor:
     """Reward coasting: low leg-joint velocity while at target speed.
 
-    Returns exp(-vel_error / vel_std²) × exp(-sum(joint_vel²) / stillness_std²).
-    Both factors must be high simultaneously — robot is rewarded for being at
+    Returns exp(-vel_error / vel_stdÂ²) Ã— exp(-sum(joint_velÂ²) / stillness_stdÂ²).
+    Both factors must be high simultaneously â€” robot is rewarded for being at
     target speed AND keeping its legs still (gliding), not for either alone.
 
-    Typical values when coasting well: ~0.7–1.0.  When actively stomping at
+    Typical values when coasting well: ~0.7â€“1.0.  When actively stomping at
     speed the joint_vel term suppresses the reward toward 0.
     """
     cmd = env.command_manager.get_command(command_name)
@@ -1886,10 +1886,10 @@ def braking_reward(
 ) -> torch.Tensor:
     """Reward coming to a stop when cmd_x < 0 (brake commanded).
 
-    Returns clamp(-cmd_x, 0) * exp(-fwd_velÂ² / vel_stdÂ²).
-    - Silent when cmd_x â‰¥ 0 (coast or push).
+    Returns clamp(-cmd_x, 0) * exp(-fwd_velÃ‚Â² / vel_stdÃ‚Â²).
+    - Silent when cmd_x Ã¢â€°Â¥ 0 (coast or push).
     - At cmd_x = -1 and vel = 0: reward = 1.0 (full stop achieved).
-    - At cmd_x = -1 and vel = vel_std: reward â‰ˆ 0.37 (strong gradient).
+    - At cmd_x = -1 and vel = vel_std: reward Ã¢â€°Ë† 0.37 (strong gradient).
     vel_std=0.3 m/s gives meaningful gradient down to walking-pace speeds.
     """
     cmd = env.command_manager.get_command(command_name)
@@ -1986,9 +1986,9 @@ def mouth_ground_proximity(
 ) -> torch.Tensor:
     """Reward for mouth tip approaching the ground, weighted by the approach phase.
 
-    The command for the ground pick task is [cos(2Ï€*phase), sin(2Ï€*phase), 0].
-    The approach phase is the first half-cycle (sin > 0, phase âˆˆ [0, 0.5]),
-    smoothly weighted by max(0, sin(2Ï€*phase)).
+    The command for the ground pick task is [cos(2Ãâ‚¬*phase), sin(2Ãâ‚¬*phase), 0].
+    The approach phase is the first half-cycle (sin > 0, phase Ã¢Ë†Ë† [0, 0.5]),
+    smoothly weighted by max(0, sin(2Ãâ‚¬*phase)).
 
     Args:
         std: Gaussian std on mouth_tip height (m). 0.03 m gives strong gradient.
@@ -1998,7 +1998,7 @@ def mouth_ground_proximity(
     mouth_z = asset.data.site_pos_w[:, asset_cfg.site_ids[0], 2]  # (num_envs,)
     proximity = torch.exp(-((mouth_z - target_height) / std) ** 2)
 
-    # Approach weight: max(0, sin(2π*phase)) — peaks at 1 at phase=0.25, zero at 0 and 0.5
+    # Approach weight: max(0, sin(2Ï€*phase)) â€” peaks at 1 at phase=0.25, zero at 0 and 0.5
     cmd = env.command_manager.get_command(command_name)
     approach_weight = torch.clamp(cmd[:, 1], min=0.0)
 
@@ -2013,7 +2013,7 @@ def mouth_perpendicular_to_ground(
     """Reward the mouth tip x-axis being vertical (pointing down) during the approach phase.
 
     A perfectly perpendicular contact gives alignment=1; horizontal gives 0; pointing up gives -1.
-    Weighted by max(0, sin(2Ï€*phase)) so it only applies during the descent.
+    Weighted by max(0, sin(2Ãâ‚¬*phase)) so it only applies during the descent.
     """
     asset = env.scene[asset_cfg.name]
     # site_quat_w: (num_envs, num_sites, 4) as [w, x, y, z]
@@ -2042,9 +2042,9 @@ def sit_grounded(
     """Positive reward for trunk-ground contact WHILE upright.
 
     Gated additionally on the trunk's body-frame +Z axis pointing in roughly the
-    world-up direction (cosine >= ``upright_cos_threshold``, default 0.5 â†’ up to
-    60Â° tilt accepted). Without this gate, the policy can earn the contact
-    bonus by tipping sideways or face-forward — the trunk hits the ground in
+    world-up direction (cosine >= ``upright_cos_threshold``, default 0.5 Ã¢â€ â€™ up to
+    60Ã‚Â° tilt accepted). Without this gate, the policy can earn the contact
+    bonus by tipping sideways or face-forward â€” the trunk hits the ground in
     those weird poses, sit_grounded fires, and the policy converges to a
     "fallen" mode that competes with the actual sit pose.
 
@@ -2061,8 +2061,8 @@ def sit_grounded(
     has_contact = (found > 0).float()
 
     # Upright check: trunk body's +Z (world frame, third column of rotation matrix
-    # derived from the trunk quaternion) dot world-up = trunk's body-up Â· world-up.
-    # Equivalently: 1 - 2*(qxÂ² + qyÂ²) for a unit quaternion (w, x, y, z).
+    # derived from the trunk quaternion) dot world-up = trunk's body-up Ã‚Â· world-up.
+    # Equivalently: 1 - 2*(qxÃ‚Â² + qyÃ‚Â²) for a unit quaternion (w, x, y, z).
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w  # (N, 4) = (w, x, y, z)
     qx, qy = quat[:, 1], quat[:, 2]
@@ -2118,7 +2118,7 @@ def joint_deviation_l1(
 
     Returns sum of |joint_pos - default| over the selected joints. Unlike the
     Gaussian `pose` reward (which saturates near 1.0 for any small deviation),
-    this gives a *linear* gradient at all deviation magnitudes — useful as a
+    this gives a *linear* gradient at all deviation magnitudes â€” useful as a
     focused penalty on a subset of joints (e.g. hip_yaw / hip_roll) to prevent
     them drifting to wide-base stances even when other joints are near HOME.
     """
@@ -2137,7 +2137,7 @@ def joint_pos_limit_proximity(
     their *hard* range limits.
 
     The base ``joint_pos_limits`` reward only fires past the *soft* limit
-    (global ``soft_joint_pos_limit_factor`` = 0.9 â†’ roughly the last 7.5% of
+    (global ``soft_joint_pos_limit_factor`` = 0.9 Ã¢â€ â€™ roughly the last 7.5% of
     range) and only by the radians-overshoot magnitude, so it's near-useless
     against a joint parked on its stop. This term instead reads the *hard*
     limits directly and lets each reward set its own wide margin, scoped to
@@ -2145,7 +2145,7 @@ def joint_pos_limit_proximity(
 
     Motivating case: with a low-kp position servo and wide ctrlrange the policy
     can command far past a joint's limit "for free" (no command-side cost) and
-    park the joint on its hard stop — e.g. hip_yaw slammed to ±limit so the foot
+    park the joint on its hard stop â€” e.g. hip_yaw slammed to Â±limit so the foot
     slides/pivots. The overshoot is *intended* (it's how a low-kp servo reaches
     its target), so the deterrent must live on the qpos side and bite well
     before the stop.
@@ -2178,15 +2178,15 @@ def phase_height_track(
 ) -> torch.Tensor:
     """Reward trunk_z tracking a sin-interpolated target between stand and sit heights.
 
-    Used for the sitstand task instead of joint-angle matching for the sit pose —
+    Used for the sitstand task instead of joint-angle matching for the sit pose â€”
     rewards the END STATE (low trunk) without prescribing HOW the robot gets there.
     The policy is free to find any motion strategy (deep squat, head-supported
     descent, etc.).
 
-    Command (from GroundPickPhaseCommand): cmd[:, 1] = sin(2Ï€Â·phase).
-    sin = +1 at phase 0.25 (sit peak) â†’ target = sit_z.
-    sin = -1 at phase 0.75 (stand peak) â†’ target = stand_z.
-    sin = 0 at transitions â†’ target = midpoint.
+    Command (from GroundPickPhaseCommand): cmd[:, 1] = sin(2Ãâ‚¬Ã‚Â·phase).
+    sin = +1 at phase 0.25 (sit peak) Ã¢â€ â€™ target = sit_z.
+    sin = -1 at phase 0.75 (stand peak) Ã¢â€ â€™ target = stand_z.
+    sin = 0 at transitions Ã¢â€ â€™ target = midpoint.
     """
     cmd = env.command_manager.get_command(command_name)
     sin_phase = cmd[:, 1]
@@ -2290,11 +2290,11 @@ def interpolated_pose_l1_penalty(
     ramp_start_frac: float = 0.0,
     ramp_end_frac: float = 1.0,
 ) -> torch.Tensor:
-    """L1 distance from a time-interpolated target pose (negative — used as penalty).
+    """L1 distance from a time-interpolated target pose (negative â€” used as penalty).
 
     Same interpolation schedule as ``interpolated_pose_target_match`` but
     returns ``-mean(|joint_pos - interp|)`` instead of a Gaussian. The L1
-    gradient is constant everywhere — useful as a bootstrap signal when the
+    gradient is constant everywhere â€” useful as a bootstrap signal when the
     Gaussian variant saturates to zero far from target and leaves the policy
     no gradient to discover the target direction.
     """
@@ -2328,7 +2328,7 @@ def interpolated_height_l1_penalty(
     ramp_start_frac: float = 0.0,
     ramp_end_frac: float = 1.0,
 ) -> torch.Tensor:
-    """L1 distance from a time-interpolated target height (negative — penalty).
+    """L1 distance from a time-interpolated target height (negative â€” penalty).
 
     Same role as ``interpolated_pose_l1_penalty`` but on trunk z. Provides a
     constant gradient toward the target height regardless of how far off the
@@ -2357,7 +2357,7 @@ def interpolated_height_target(
 ) -> torch.Tensor:
     """Gaussian on trunk z vs a time-interpolated target height.
 
-    Companion to ``interpolated_pose_target_match`` — same time-interpolation
+    Companion to ``interpolated_pose_target_match`` â€” same time-interpolation
     logic applied to the trunk height.
     """
     progress = env.episode_length_buf.float() / float(env.max_episode_length)
@@ -2478,7 +2478,7 @@ def multistage_pose_target_match(
                 {"frac": 0.7, "overrides": SIT_OVERRIDES}]
 
     Use this to enforce a curriculum-style trajectory through one or more
-    intermediate poses (e.g. stand â†’ fold â†’ sit). Same per-joint Gaussian
+    intermediate poses (e.g. stand Ã¢â€ â€™ fold Ã¢â€ â€™ sit). Same per-joint Gaussian
     semantics as the single-stage version.
     """
     asset = env.scene[asset_cfg.name]
@@ -2545,7 +2545,7 @@ def pose_target_match(
     """Gaussian pose-match against a single fixed target.
 
     target = ``default_joint_pos`` with the per-index overrides applied. No
-    waypoints, no episode-progress interpolation — the same target is rewarded
+    waypoints, no episode-progress interpolation â€” the same target is rewarded
     from t=0 to the end of the episode.
     """
     asset = env.scene[asset_cfg.name]
@@ -2613,7 +2613,7 @@ def trunk_vertical_accel_penalty(
     """Penalty proportional to ``|a_z|`` of the trunk (finite-diff of v_z).
 
     Captures hard impacts (large deceleration spike on landing) AND incentivises
-    a smooth quasi-static descent (constant velocity â†’ a_z â‰ˆ 0). At rest a_z is
+    a smooth quasi-static descent (constant velocity Ã¢â€ â€™ a_z Ã¢â€°Ë† 0). At rest a_z is
     zero so the seated robot pays no cost.
 
     State is kept on the env in ``_prev_trunk_vz``; at episode reset the
@@ -2642,8 +2642,8 @@ def trunk_downward_velocity_penalty(
     """Penalty on downward trunk velocity beyond ``max_down_vel``.
 
     Caps descent SPEED, which ``trunk_vertical_accel_penalty`` alone cannot:
-    a fast constant-velocity drop has a_z â‰ˆ 0 the whole way down and pays only
-    one impact spike at the bottom — cheap relative to arriving at the target
+    a fast constant-velocity drop has a_z Ã¢â€°Ë† 0 the whole way down and pays only
+    one impact spike at the bottom â€” cheap relative to arriving at the target
     pose sooner. This term makes every step of a too-fast descent cost reward,
     so the gentlest descent that stays under the cap is optimal. Zero at rest
     and for any motion slower than the cap (including all upward motion).
@@ -2664,10 +2664,10 @@ def seated_stillness(
 ) -> torch.Tensor:
     """Reward trunk stillness while seated UPRIGHT: |v| Gaussian, z- and tilt-gated.
 
-    exp(-(|v|/vel_std)Â²) Â· smoothstep(z) Â· smoothstep(tilt). The z gate is full
+    exp(-(|v|/vel_std)Ã‚Â²) Ã‚Â· smoothstep(z) Ã‚Â· smoothstep(tilt). The z gate is full
     below ``height_full`` and zero above ``height_zero`` (inactive during the
     descent). The tilt gate is full below ``tilt_full_deg`` and zero above
-    ``tilt_zero_deg`` — WITHOUT it, "lie still on your back" scores as well as
+    ``tilt_zero_deg`` â€” WITHOUT it, "lie still on your back" scores as well as
     "sit still upright" (the trunk on its back is inside the seated z band and
     perfectly motionless), which is exactly the exploit run 2 converged to.
     Makes "rest quietly, upright, at the seated height" the only rewarded rest.
@@ -2722,7 +2722,7 @@ def phase_pose_blend(
     hold_end: float,
     rise_end: float,
 ) -> torch.Tensor:
-    """Blend 0..1 le long de la phase [0,1) — 0 = pose STAND, 1 = pose DOWN.
+    """Blend 0..1 le long de la phase [0,1) â€” 0 = pose STAND, 1 = pose DOWN.
 
     [0, descent_end)       : 0 -> 1  (se baisser)
     [descent_end, hold_end): 1       (bas)
@@ -2748,12 +2748,12 @@ def kick_pose_target(
     kick_end: float,
     return_end: float,
 ) -> torch.Tensor:
-    """Cible articulaire interpolée d'un geste de shoot à 4 keyframes.
+    """Cible articulaire interpolÃ©e d'un geste de shoot Ã  4 keyframes.
 
-    phase (B,) âˆˆ [0,1). stand/back/forward (k,) ou (1,k). Retour (B,k).
+    phase (B,) Ã¢Ë†Ë† [0,1). stand/back/forward (k,) ou (1,k). Retour (B,k).
 
     [0, windup_end)        STAND   -> BACK     (armement)
-    [windup_end, kick_end) BACK    -> FORWARD  (frappe sèche)
+    [windup_end, kick_end) BACK    -> FORWARD  (frappe sÃ¨che)
     [kick_end, return_end) FORWARD -> STAND    (retour)
     [return_end, 1.0)      STAND             (repos)
     """
@@ -2768,7 +2768,7 @@ def kick_pose_target(
 
     seg1 = interp(stand, back, s1)
     seg2 = interp(back, forward, s2)
-    seg3 = interp(forward, stand, s3)  # à s3=1 (phase>=return_end) => STAND
+    seg3 = interp(forward, stand, s3)  # Ã  s3=1 (phase>=return_end) => STAND
 
     out = seg1
     out = torch.where(p >= windup_end, seg2, out)
@@ -2788,12 +2788,12 @@ def _kick_pose_error(
     return_end: float,
     joint_names: Optional[list] = None,
 ):
-    """(cur, target) pour le geste de shoot, joints résolus PAR NOM.
+    """(cur, target) pour le geste de shoot, joints rÃ©solus PAR NOM.
 
-    Les 3 poses partagent les mêmes clés (14 joints). L'ordre des noms est
-    donné par `stand_pose` (ou par `joint_names` si fourni — un sous-ensemble
-    des clés, ex. jambe droite + cou d'un côté, jambe gauche de l'autre, pour
-    appliquer des std différents au geste vs à la jambe d'appui).
+    Les 3 poses partagent les mÃªmes clÃ©s (14 joints). L'ordre des noms est
+    donnÃ© par `stand_pose` (ou par `joint_names` si fourni â€” un sous-ensemble
+    des clÃ©s, ex. jambe droite + cou d'un cÃ´tÃ©, jambe gauche de l'autre, pour
+    appliquer des std diffÃ©rents au geste vs Ã  la jambe d'appui).
     """
     if not stand_pose:
         raise ValueError("_kick_pose_error requires a non-empty stand_pose dict")
@@ -2828,12 +2828,12 @@ def kick_pose_track(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     joint_names: Optional[list] = None,
 ) -> torch.Tensor:
-    """Gaussienne sur la pose articulaire vs cible interpolée du shoot.
+    """Gaussienne sur la pose articulaire vs cible interpolÃ©e du shoot.
 
-    Reward directif et symétrique : chaque phase impose la config articulaire
-    exacte. Résolution PAR NOM. `joint_names` restreint l'évaluation à un
-    sous-ensemble (ex. jambe droite + cou tracés serré, jambe gauche d'appui
-    tracée lâche pour la laisser équilibrer).
+    Reward directif et symÃ©trique : chaque phase impose la config articulaire
+    exacte. RÃ©solution PAR NOM. `joint_names` restreint l'Ã©valuation Ã  un
+    sous-ensemble (ex. jambe droite + cou tracÃ©s serrÃ©, jambe gauche d'appui
+    tracÃ©e lÃ¢che pour la laisser Ã©quilibrer).
     """
     cur, target = _kick_pose_error(
         env, asset_cfg, command_name, stand_pose or {}, back_pose or {},
@@ -2854,7 +2854,7 @@ def kick_pose_track_l1(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     joint_names: Optional[list] = None,
 ) -> torch.Tensor:
-    """Bootstrap L1 vers la cible interpolée (gradient constant, pénalité<=0)."""
+    """Bootstrap L1 vers la cible interpolÃ©e (gradient constant, pÃ©nalitÃ©<=0)."""
     cur, target = _kick_pose_error(
         env, asset_cfg, command_name, stand_pose or {}, back_pose or {},
         forward_pose or {}, windup_end, kick_end, return_end, joint_names,
@@ -2867,12 +2867,12 @@ def kick_engagement(
     windup_end: float,
     return_end: float,
 ) -> torch.Tensor:
-    """Gate d'engagement du geste ∈ [0,1] (pur) — pour pondérer les rewards
-    d'équilibre unipède qui ne doivent s'appliquer que hors du repos STAND.
+    """Gate d'engagement du geste âˆˆ [0,1] (pur) â€” pour pondÃ©rer les rewards
+    d'Ã©quilibre unipÃ¨de qui ne doivent s'appliquer que hors du repos STAND.
 
-    [0, windup_end)        : 0 -> 1  (montée pendant l'armement)
-    [windup_end, return_end): 1       (phase de frappe = appui unipède attendu)
-    [return_end, 1.0)      : 0        (repos STAND, appui bipède, CoM centré OK)
+    [0, windup_end)        : 0 -> 1  (montÃ©e pendant l'armement)
+    [windup_end, return_end): 1       (phase de frappe = appui unipÃ¨de attendu)
+    [return_end, 1.0)      : 0        (repos STAND, appui bipÃ¨de, CoM centrÃ© OK)
     """
     g = torch.zeros_like(phase)
     ramp = phase < windup_end
@@ -2891,15 +2891,15 @@ def com_over_support_foot(
     return_end: float = 0.75,
 ) -> torch.Tensor:
     """Reward gaussien : projection horizontale du CoM proche du pied d'appui,
-    gaté sur la phase de frappe (kick_engagement).
+    gatÃ© sur la phase de frappe (kick_engagement).
 
-    Apprend le transfert latéral du poids sur le pied d'appui (support). Sans
-    ça, un geste à un pied issu de poses relevées en appui bipède garde le CoM
-    centré entre les deux pieds → bascule et chute dès que l'autre pied se lève.
-    Au repos STAND le gate est 0 (appui bipède, CoM centré autorisé).
+    Apprend le transfert latÃ©ral du poids sur le pied d'appui (support). Sans
+    Ã§a, un geste Ã  un pied issu de poses relevÃ©es en appui bipÃ¨de garde le CoM
+    centrÃ© entre les deux pieds â†’ bascule et chute dÃ¨s que l'autre pied se lÃ¨ve.
+    Au repos STAND le gate est 0 (appui bipÃ¨de, CoM centrÃ© autorisÃ©).
 
     `asset_cfg` doit cibler le site du pied d'appui (ex. site_names=["left_foot"]).
-    `std` en mètres (rayon de tolérance CoM↔pied, ~taille du pied).
+    `std` en mÃ¨tres (rayon de tolÃ©rance CoMâ†”pied, ~taille du pied).
     """
     asset: Entity = env.scene[asset_cfg.name]
     com_xy = asset.data.root_com_pos_w[:, :2]
@@ -2924,10 +2924,10 @@ def _phase_pose_error(
     rise_end: float,
     source_pose: Optional[dict] = None,
 ):
-    """(cur, target) pour la pose interpolée par la phase, résolue PAR NOM.
+    """(cur, target) pour la pose interpolÃ©e par la phase, rÃ©solue PAR NOM.
 
-    Cible = source + blend(phase)Â·(target_pose - source), source = STAND
-    (`source_pose` si fourni, sinon le DEFAULT/HOME du modèle). blend ∈ [0,1]
+    Cible = source + blend(phase)Ã‚Â·(target_pose - source), source = STAND
+    (`source_pose` si fourni, sinon le DEFAULT/HOME du modÃ¨le). blend âˆˆ [0,1]
     (0 = STAND, 1 = target_pose) via `phase_pose_blend`.
     """
     if not target_pose:
@@ -2967,11 +2967,11 @@ def phase_pose_track(
     rise_end: float = 0.65,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Gaussienne sur la pose articulaire vs cible interpolée STAND<->DOWN.
+    """Gaussienne sur la pose articulaire vs cible interpolÃ©e STAND<->DOWN.
 
-    Reward directif : indique la config articulaire exacte à chaque phase. Se
-    relever (cible → STAND) est récompensé exactement comme se baisser (cible →
-    DOWN) — symétrique par construction. Résolution PAR NOM.
+    Reward directif : indique la config articulaire exacte Ã  chaque phase. Se
+    relever (cible â†’ STAND) est rÃ©compensÃ© exactement comme se baisser (cible â†’
+    DOWN) â€” symÃ©trique par construction. RÃ©solution PAR NOM.
     """
     cur, target = _phase_pose_error(
         env, asset_cfg, command_name, target_pose or {},
@@ -2990,10 +2990,10 @@ def phase_pose_track_l1(
     rise_end: float = 0.65,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Bootstrap L1 vers la cible interpolée (pénalité négative).
+    """Bootstrap L1 vers la cible interpolÃ©e (pÃ©nalitÃ© nÃ©gative).
 
-    Gradient constant partout — donne une direction vers la cible même quand la
-    gaussienne ci-dessus a saturé à ~0 loin de la cible.
+    Gradient constant partout â€” donne une direction vers la cible mÃªme quand la
+    gaussienne ci-dessus a saturÃ© Ã  ~0 loin de la cible.
     """
     cur, target = _phase_pose_error(
         env, asset_cfg, command_name, target_pose or {},
@@ -3014,9 +3014,9 @@ def phase_pose_match(
     """Reward matching a target pose, weighted by phase-cycle command.
 
     Generic helper for phase-conditioned tasks (e.g. sit/stand). The command
-    encodes phase as [cos(2Ï€Â·phase), sin(2Ï€Â·phase), 0]:
-      - "approach" weight = max(0, sin(2π·phase)) — peaks at phase 0.25.
-      - "return"   weight = max(0,-sin(2π·phase)) — peaks at phase 0.75.
+    encodes phase as [cos(2Ãâ‚¬Ã‚Â·phase), sin(2Ãâ‚¬Ã‚Â·phase), 0]:
+      - "approach" weight = max(0, sin(2Ï€Â·phase)) â€” peaks at phase 0.25.
+      - "return"   weight = max(0,-sin(2Ï€Â·phase)) â€” peaks at phase 0.75.
 
     Args:
         std: Gaussian std per joint (rad).
@@ -3053,8 +3053,8 @@ def ground_pick_return_pose(
 ) -> torch.Tensor:
     """Reward for returning to the standing pose after ground pick, weighted by the return phase.
 
-    The return phase is the second half-cycle (sin < 0, phase âˆˆ [0.5, 1.0]),
-    smoothly weighted by max(0, -sin(2Ï€*phase)).
+    The return phase is the second half-cycle (sin < 0, phase Ã¢Ë†Ë† [0.5, 1.0]),
+    smoothly weighted by max(0, -sin(2Ãâ‚¬*phase)).
 
     Args:
         std: Gaussian std per joint (rad).
@@ -3071,7 +3071,7 @@ def ground_pick_return_pose(
 
     pose_reward = torch.exp(-((joint_pos - default_pos) / std) ** 2).mean(dim=-1)
 
-    # Return weight: max(0, -sin(2π*phase)) — peaks at 1 at phase=0.75, zero at 0.5 and 1
+    # Return weight: max(0, -sin(2Ï€*phase)) â€” peaks at 1 at phase=0.75, zero at 0.5 and 1
     cmd = env.command_manager.get_command(command_name)
     return_weight = torch.clamp(-cmd[:, 1], min=0.0)
 
@@ -3086,15 +3086,15 @@ def ground_pick_return_upright(
 ) -> torch.Tensor:
     """Reward trunk verticality, weighted by the RETURN phase (stand-up aid).
 
-    Same return weighting as ``ground_pick_return_pose`` (``max(0, -sin(2Ï€Â·phase))``)
+    Same return weighting as ``ground_pick_return_pose`` (``max(0, -sin(2Ãâ‚¬Ã‚Â·phase))``)
     so it only rewards being upright during the stand-up, never fighting the
-    forward lean of the approach. Verticality = ``exp(-tiltÂ²/stdÂ²)`` with the same
-    tilt proxy as ``body_upright_gaussian`` (``2*(qxÂ²+qyÂ²) â‰ˆ 1-cos(tilt)``). A broad
-    std (0.4 rad â‰ˆ 23Â°) gives gradient even from a fairly tilted crouch.
+    forward lean of the approach. Verticality = ``exp(-tiltÃ‚Â²/stdÃ‚Â²)`` with the same
+    tilt proxy as ``body_upright_gaussian`` (``2*(qxÃ‚Â²+qyÃ‚Â²) Ã¢â€°Ë† 1-cos(tilt)``). A broad
+    std (0.4 rad Ã¢â€°Ë† 23Ã‚Â°) gives gradient even from a fairly tilted crouch.
     """
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
-    tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)  # qxÂ² + qyÂ²
+    tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)  # qxÃ‚Â² + qyÃ‚Â²
     upright = torch.exp(-tilt_sq / (std * std))
     cmd = env.command_manager.get_command(command_name)
     return_weight = torch.clamp(-cmd[:, 1], min=0.0)
@@ -3102,18 +3102,18 @@ def ground_pick_return_upright(
 
 
 # --------------------------------------------------------------------------- #
-# Ground-pick : gating de phase SEGMENTÉ (durées descente/palier/remontée/repos #
-# indépendantes, au lieu de la pondération sinusoïdale max(0,±sin)).            #
+# Ground-pick : gating de phase SEGMENTÃ‰ (durÃ©es descente/palier/remontÃ©e/repos #
+# indÃ©pendantes, au lieu de la pondÃ©ration sinusoÃ¯dale max(0,Â±sin)).            #
 #   down-gate  = phase_pose_blend(phase, descent_end, hold_end, rise_end)       #
-#               0 (haut) -> 1 (descente) -> 1 (palier bas) -> 0 (remontée/repos) #
+#               0 (haut) -> 1 (descente) -> 1 (palier bas) -> 0 (remontÃ©e/repos) #
 #   up-gate    = phase_rise_gate(phase, hold_end, rise_end)                      #
-#               0 avant la remontée -> 0..1 (remontée) -> 1 (repos debout)       #
+#               0 avant la remontÃ©e -> 0..1 (remontÃ©e) -> 1 (repos debout)       #
 # --------------------------------------------------------------------------- #
 def phase_rise_gate(
     phase: torch.Tensor, hold_end: float, rise_end: float
 ) -> torch.Tensor:
     """Gate montante pour le RETOUR : 0 avant hold_end, 0->1 sur [hold_end,
-    rise_end), 1 après (repos debout)."""
+    rise_end), 1 aprÃ¨s (repos debout)."""
     g = torch.zeros_like(phase)
     rising = (phase >= hold_end) & (phase < rise_end)
     g = torch.where(rising, (phase - hold_end) / (rise_end - hold_end), g)
@@ -3136,7 +3136,7 @@ def mouth_ground_proximity_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """mouth_ground_proximity gaté par la down-gate segmentée (descente+palier)."""
+    """mouth_ground_proximity gatÃ© par la down-gate segmentÃ©e (descente+palier)."""
     asset = env.scene[asset_cfg.name]
     mouth_z = asset.data.site_pos_w[:, asset_cfg.site_ids[0], 2]
     proximity = torch.exp(-((mouth_z - target_height) / std) ** 2)
@@ -3152,7 +3152,7 @@ def mouth_perpendicular_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """mouth_perpendicular_to_ground gaté par la down-gate segmentée."""
+    """mouth_perpendicular_to_ground gatÃ© par la down-gate segmentÃ©e."""
     asset = env.scene[asset_cfg.name]
     q = asset.data.site_quat_w[:, asset_cfg.site_ids[0], :]
     w, qx, qy, qz = q[:, 0], q[:, 1], q[:, 2], q[:, 3]
@@ -3171,7 +3171,7 @@ def ground_pick_return_pose_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """ground_pick_return_pose gaté par la up-gate segmentée (remontée+repos)."""
+    """ground_pick_return_pose gatÃ© par la up-gate segmentÃ©e (remontÃ©e+repos)."""
     asset = env.scene[asset_cfg.name]
     joint_pos = _servo_joint_pos(env, asset)
     default_pos = _servo_default_joint_pos(env, asset)
@@ -3191,7 +3191,7 @@ def ground_pick_return_upright_phased(
     hold_end: float = 0.35,
     rise_end: float = 0.60,
 ) -> torch.Tensor:
-    """ground_pick_return_upright gaté par la up-gate segmentée."""
+    """ground_pick_return_upright gatÃ© par la up-gate segmentÃ©e."""
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.root_link_quat_w
     tilt_sq = 2.0 * (quat[:, 1] ** 2 + quat[:, 2] ** 2)
@@ -3207,12 +3207,12 @@ def neck_vel_descent_penalty(
     joint_indices: Optional[list] = None,
     hold_end: float = 0.35,
 ) -> torch.Tensor:
-    """Pénalise la vitesse des joints du cou pendant la DESCENTE+palier (freine le
-    piqué de la tête).
+    """PÃ©nalise la vitesse des joints du cou pendant la DESCENTE+palier (freine le
+    piquÃ© de la tÃªte).
 
-    Coût = mean(joint_vel²) sur les joints donnés, gaté à 1 pour phase < hold_end
-    (descente + palier bas) et 0 ensuite (remontée + repos) -> ne gêne PAS le
-    relever du cou. Retourne un coût positif ; à utiliser avec un poids négatif.
+    CoÃ»t = mean(joint_velÂ²) sur les joints donnÃ©s, gatÃ© Ã  1 pour phase < hold_end
+    (descente + palier bas) et 0 ensuite (remontÃ©e + repos) -> ne gÃªne PAS le
+    relever du cou. Retourne un coÃ»t positif ; Ã  utiliser avec un poids nÃ©gatif.
     """
     asset = env.scene[asset_cfg.name]
     vel = _servo_joint_vel(env, asset)
@@ -3231,7 +3231,7 @@ def sample_mouth_payload(
     max_kg: float = 0.04,
 ) -> None:
     """Event de reset : tire une masse d'objet 'tenu dans la bouche' par env (kg),
-    stockée sur env._mouth_payload_kg. Utilisée par apply_mouth_payload_force."""
+    stockÃ©e sur env._mouth_payload_kg. UtilisÃ©e par apply_mouth_payload_force."""
     buf = getattr(env, "_mouth_payload_kg", None)
     if buf is None:
         buf = torch.zeros(env.num_envs, device=env.device)
@@ -3251,20 +3251,20 @@ def apply_mouth_payload_force(
     ramp: float = 0.05,
     gravity: float = 9.81,
 ) -> torch.Tensor:
-    """Hook par-step (utilisé comme reward de poids 0) : applique le POIDS de
-    l'objet tenu dans la bouche comme force externe verticale au mouth_tip, gaté
-    sur la remontée (phase >= hold_end, rampe rapide au moment du 'grab').
+    """Hook par-step (utilisÃ© comme reward de poids 0) : applique le POIDS de
+    l'objet tenu dans la bouche comme force externe verticale au mouth_tip, gatÃ©
+    sur la remontÃ©e (phase >= hold_end, rampe rapide au moment du 'grab').
 
-    Émule une masse ponctuelle au bout de la bouche pendant le relever : la force
-    m·g est appliquée au CoM du corps + le couple (p_mouth - p_com) × F, ce qui
-    équivaut à l'appliquer au mouth_tip (bon bras de levier pour le cou). Retourne
-    0 (ce n'est pas une vraie récompense — juste le hook d'application)."""
+    Ã‰mule une masse ponctuelle au bout de la bouche pendant le relever : la force
+    mÂ·g est appliquÃ©e au CoM du corps + le couple (p_mouth - p_com) Ã— F, ce qui
+    Ã©quivaut Ã  l'appliquer au mouth_tip (bon bras de levier pour le cou). Retourne
+    0 (ce n'est pas une vraie rÃ©compense â€” juste le hook d'application)."""
     asset: Entity = env.scene[asset_cfg.name]
     payload = getattr(env, "_mouth_payload_kg", None)
     if payload is None:
         return torch.zeros(env.num_envs, device=env.device)
     phase = _gp_phase(env, command_name)
-    gate = ((phase - hold_end) / ramp).clamp(0.0, 1.0)  # 0 avant grab -> 1 après
+    gate = ((phase - hold_end) / ramp).clamp(0.0, 1.0)  # 0 avant grab -> 1 aprÃ¨s
     fz = -(gate * payload) * gravity                     # (N,) force verticale (bas)
 
     bid = int(asset_cfg.body_ids[0])
@@ -3297,7 +3297,7 @@ def randomize_delayed_actuator_gains(
 
     Under the canonical BAM actuator (``bam.mjlab.BamActuator``) gains are scaled
     per-env via ``set_gains``/``reset_gains`` (the actuator owns ``kp_scale``/
-    ``kd_scale``), so we never touch the MuJoCo model — no accumulation risk. The
+    ``kd_scale``), so we never touch the MuJoCo model â€” no accumulation risk. The
     sampled per-joint factors are averaged into a single scalar per env (the
     actuator applies one scale across its joints), matching the previous behavior.
     Non-BAM actuators are skipped (e.g. the roller XmlActuator, which doesn't
@@ -3544,7 +3544,7 @@ def push_curriculum(
     """
     del env_ids  # Unused
 
-    # NOTE: must update the live EventManager term_cfg, not env.cfg.events —
+    # NOTE: must update the live EventManager term_cfg, not env.cfg.events â€”
     # EventManager.__init__ does deepcopy(cfg), so mutating env.cfg.events is a no-op.
     event_cfg = env.event_manager.get_term_cfg(event_name)
 
@@ -3601,44 +3601,6 @@ def reward_weight(
         if env.common_step_counter > stage["step"]:
             term_cfg.weight = stage["weight"]
     return torch.tensor([term_cfg.weight])
-
-
-def sideflip_posture_curriculum(
-    env: ManagerBasedRlEnv,
-    env_ids: torch.Tensor,
-    z_stages: list[dict],
-) -> torch.Tensor:
-    """Step-staged upright-run window and takeoff height gate.
-
-    ``z_stages`` entries are ``{"step": int, "lo": float, "hi": float,
-    "takeoff": float}``; the latest elapsed stage wins. The window has to live
-    on the env because ``_update_sideflip_state`` reads it while it integrates
-    the run-up distance (the same reason mjlab managers are mutated through
-    ``get_term_cfg`` rather than ``env.cfg``).
-
-    Why a ramp: the measured squat is 0.066 m against STAND_Z = 0.117 m, and
-    2500 iterations at the final window never moved it. Standing up 5 cm is a
-    different gait, not a nudge, so the first stage only asks for 1.4 cm. Each
-    stage pays the FULL run-up potential at its own height, which turns one
-    impossible jump into a staircase of reachable ones.
-
-    Returns the current ``hi`` for the logger.
-    """
-    del env_ids
-    lo = float(_SIDEFLIP_RUN_Z_LO)
-    hi = float(_SIDEFLIP_RUN_Z_HI)
-    takeoff = float(_SIDEFLIP_TAKEOFF_Z_MIN)
-    for stage in z_stages:
-        if env.common_step_counter > stage["step"]:
-            lo = float(stage["lo"])
-            hi = float(stage["hi"])
-            takeoff = float(stage["takeoff"])
-    env._sideflip_run_z_lo = lo
-    env._sideflip_run_z_hi = hi
-    env._sideflip_takeoff_z_min = takeoff
-    return torch.tensor([hi])
-
-
 def com_range_curriculum(
     env: ManagerBasedRlEnv,
     env_ids: torch.Tensor,
@@ -3666,7 +3628,7 @@ def com_range_curriculum(
     """
     del env_ids
 
-    # NOTE: must update the live EventManager term_cfg, not env.cfg.events —
+    # NOTE: must update the live EventManager term_cfg, not env.cfg.events â€”
     # EventManager.__init__ does deepcopy(cfg), so mutating env.cfg.events is a no-op.
     event_cfg = env.event_manager.get_term_cfg(event_name)
 
@@ -3680,15 +3642,15 @@ def com_range_curriculum(
 
 
 def slope_move_masks(distance: "torch.Tensor", size_x: float):
-    """Masques de promotion/rétrogradation du curriculum de pente.
+    """Masques de promotion/rÃ©trogradation du curriculum de pente.
 
-    move_up   : a parcouru plus de 40% de la tuile → il a dévalé la rampe,
-                on la rend plus raide. Aligné sur la termination
+    move_up   : a parcouru plus de 40% de la tuile â†’ il a dÃ©valÃ© la rampe,
+                on la rend plus raide. AlignÃ© sur la termination
                 terrain_edge_reached (~3.8 m, threshold_fraction=0.95 par
-                défaut sur size_x=8.0), qui termine l'épisode avant le seuil
-                de moitié (4.0 m) — sans cet alignement un traverseur réussi
+                dÃ©faut sur size_x=8.0), qui termine l'Ã©pisode avant le seuil
+                de moitiÃ© (4.0 m) â€” sans cet alignement un traverseur rÃ©ussi
                 n'est jamais promu.
-    move_down : a à peine avancé (< 20% de la tuile) → chute/blocage précoce,
+    move_down : a Ã  peine avancÃ© (< 20% de la tuile) â†’ chute/blocage prÃ©coce,
                 on adoucit la rampe.
     """
     move_up = distance > size_x * 0.4
@@ -3697,9 +3659,9 @@ def slope_move_masks(distance: "torch.Tensor", size_x: float):
 
 
 def terrain_levels_slope(env: ManagerBasedRlEnv, env_ids: torch.Tensor) -> torch.Tensor:
-    """Curriculum de raideur pour roller_slope (pas de vitesse commandée).
+    """Curriculum de raideur pour roller_slope (pas de vitesse commandÃ©e).
 
-    Progression basée sur la distance en x parcourue depuis l'origine de spawn.
+    Progression basÃ©e sur la distance en x parcourue depuis l'origine de spawn.
     """
     asset = env.scene["robot"]
     terrain = env.scene.terrain
@@ -3797,7 +3759,7 @@ def _imu_misalignment_quat(env: ManagerBasedRlEnv, max_angle_rad: float) -> torc
     """Per-env constant IMU mounting-misalignment rotation (sampled once).
 
     Models a fixed small mounting/calibration error of the IMU on each robot.
-    Sampled lazily on first use and cached — constant per env for the whole run
+    Sampled lazily on first use and cached â€” constant per env for the whole run
     (like a startup randomization), so it's a *systematic per-robot bias*, not
     per-step noise. Replaces the old randomize_imu_orientation event, which wrote
     site_quat (not per-env expanded under mjlab 1.3.0, and not read by the
@@ -3895,7 +3857,7 @@ def randomize_imu_orientation(
     Args:
         env: The environment
         env_ids: Environment IDs to randomize
-        max_angle_deg: Maximum rotation angle in degrees (default 2.0Â°)
+        max_angle_deg: Maximum rotation angle in degrees (default 2.0Ã‚Â°)
         asset_cfg: Asset configuration
     """
     if env_ids is None:
@@ -3921,7 +3883,7 @@ def randomize_imu_orientation(
     angles = (torch.rand(num_envs, 3, device=env.device) * 2 - 1) * max_angle_rad
     
     # Convert Euler angles to quaternions (small angle approximation for efficiency)
-    # For small angles: quat â‰ˆ [1, Î¸x/2, Î¸y/2, Î¸z/2]
+    # For small angles: quat Ã¢â€°Ë† [1, ÃŽÂ¸x/2, ÃŽÂ¸y/2, ÃŽÂ¸z/2]
     half_angles = angles / 2.0
     quats_delta = torch.zeros(num_envs, 4, device=env.device)
     quats_delta[:, 0] = 1.0  # w component
@@ -3987,12 +3949,12 @@ def air_time_adaptive(
 ) -> torch.Tensor:
     """Air-time reward with separate swing-time windows for walking vs running.
 
-    - command < command_threshold  â†’ 0 (standing, no reward)
-    - command_threshold–running_threshold → walk window [walk_min, walk_max]
-    - command > running_threshold  â†’ run  window [run_min,  run_max]
+    - command < command_threshold  Ã¢â€ â€™ 0 (standing, no reward)
+    - command_thresholdâ€“running_threshold â†’ walk window [walk_min, walk_max]
+    - command > running_threshold  Ã¢â€ â€™ run  window [run_min,  run_max]
 
-    This lets the walking gait keep its deliberate 100–250 ms swing while
-    running can use a faster 50–250 ms cadence.
+    This lets the walking gait keep its deliberate 100â€“250 ms swing while
+    running can use a faster 50â€“250 ms cadence.
     """
     sensor = env.scene.sensors[sensor_name]
     current_air_time = sensor.data.current_air_time  # (num_envs, num_feet)
@@ -4025,8 +3987,8 @@ def stillness_at_zero_command(
 ) -> torch.Tensor:
     """Reward staying still when command is near zero.
 
-    Returns exp(-body_velÂ² / vel_stdÂ²) when command < threshold, else 0.
-    This is monotonically decreasing with body speed — moving faster is always
+    Returns exp(-body_velÃ‚Â² / vel_stdÃ‚Â²) when command < threshold, else 0.
+    This is monotonically decreasing with body speed â€” moving faster is always
     less rewarding. There is no threshold the robot can cross to 'escape' it,
     unlike gate-based stepping penalties.
     """
@@ -4264,11 +4226,11 @@ def set_face_down_orientation(
 ):
     """Set the robot to a prone (belly-down) orientation for stand-up training.
 
-    Rotates the robot 90Â° forward around the pitch axis (Y) so the front/belly
+    Rotates the robot 90Ã‚Â° forward around the pitch axis (Y) so the front/belly
     faces the ground and legs point upward. Combined with a random yaw.
 
     Quaternion derivation:
-        quat_pitch90 = [s, 0, s, 0]   where s = sqrt(2)/2  (90Â° around Y)
+        quat_pitch90 = [s, 0, s, 0]   where s = sqrt(2)/2  (90Ã‚Â° around Y)
         quat_yaw     = [cy, 0, 0, sy]
         combined     = quat_yaw * quat_pitch90 = [s*cy, -s*sy, s*cy, s*sy]
     """
@@ -4306,15 +4268,15 @@ def set_random_prone_orientation(
 ):
     """Randomly initialize each env lying down, with random yaw.
 
-    First ``side_prob`` of the envs lie on a SIDE (Â±90Â° roll, left/right 50/50);
+    First ``side_prob`` of the envs lie on a SIDE (Ã‚Â±90Ã‚Â° roll, left/right 50/50);
     the rest split face-down / face-up by ``face_down_prob``.
 
-    Face-down:  +90Â° pitch â†’ quat = [s*cy, -s*sy,  s*cy,  s*sy]
-    Face-up:    -90Â° pitch â†’ quat = [s*cy,  s*sy, -s*cy,  s*sy]
-    On side:    Â±90Â° roll  â†’ quat = yaw âŠ— roll = [s*cy, Â±s*cy, Â±s*sy, s*sy]
+    Face-down:  +90Ã‚Â° pitch Ã¢â€ â€™ quat = [s*cy, -s*sy,  s*cy,  s*sy]
+    Face-up:    -90Ã‚Â° pitch Ã¢â€ â€™ quat = [s*cy,  s*sy, -s*cy,  s*sy]
+    On side:    Ã‚Â±90Ã‚Â° roll  Ã¢â€ â€™ quat = yaw Ã¢Å â€” roll = [s*cy, Ã‚Â±s*cy, Ã‚Â±s*sy, s*sy]
 
     Side spawns were added 2026-09 (protective-fall velstand run 1): a headless
-    eval showed 79% of pushed falls end ON THE SIDE, 20% face-up, 0% face-down —
+    eval showed 79% of pushed falls end ON THE SIDE, 20% face-up, 0% face-down â€”
     the dominant fallen state had no reverse-curriculum data at all.
 
     Args:
@@ -4338,7 +4300,7 @@ def set_random_prone_orientation(
 
     u = torch.rand(num, device=env.device)
     side_mask = u < side_prob
-    mask = torch.rand(num, device=env.device) < face_down_prob  # True â†’ face-down
+    mask = torch.rand(num, device=env.device) < face_down_prob  # True Ã¢â€ â€™ face-down
     new_quat = torch.where(mask.unsqueeze(1), face_down, face_up)
     new_quat = torch.where(side_mask.unsqueeze(1), on_side, new_quat)
 
@@ -4367,17 +4329,17 @@ def set_random_ground_state(
 ):
     """Reset to a random ground state: face-down, face-up, sitting, or standing.
 
-    Broader than ``set_random_prone_orientation`` — used by the stand-up env so
+    Broader than ``set_random_prone_orientation`` â€” used by the stand-up env so
     the policy learns to recover from any plausible pose, including the sitting
     keyframe (rest state of the sit policy) and an already-standing pose (so it
     also learns to *hold* a stand, not only to rise).
 
     Modes (probabilities are normalized; they need not sum to 1.0):
-      - face-down (belly to floor): +90Â° pitch, random yaw, z in [prone_z_min, prone_z_max].
-      - face-up   (back to floor):  -90Â° pitch, random yaw, z in [prone_z_min, prone_z_max].
-      - sitting:                    upright (Â±sitting_tilt_max), random yaw, z low,
+      - face-down (belly to floor): +90Ã‚Â° pitch, random yaw, z in [prone_z_min, prone_z_max].
+      - face-up   (back to floor):  -90Ã‚Â° pitch, random yaw, z in [prone_z_min, prone_z_max].
+      - sitting:                    upright (Ã‚Â±sitting_tilt_max), random yaw, z low,
                                     joints set to ``sitting_joint_overrides``.
-      - standing:                   upright (Â±sitting_tilt_max), random yaw, z in
+      - standing:                   upright (Ã‚Â±sitting_tilt_max), random yaw, z in
                                     [standing_z_min, standing_z_max], joints left at
                                     HOME (whatever ``reset_robot_joints`` set).
 
@@ -4403,14 +4365,14 @@ def set_random_ground_state(
 
     face_down = torch.stack([ s * cy, -s * sy,  s * cy,  s * sy], dim=1)
     face_up   = torch.stack([ s * cy,  s * sy, -s * cy,  s * sy], dim=1)
-    # Upright sitting: yaw-only by default, with optional Â±sitting_tilt_max
+    # Upright sitting: yaw-only by default, with optional Ã‚Â±sitting_tilt_max
     # pitch/roll noise so the policy doesn't overfit to perfectly-upright starts.
     if sitting_tilt_max > 0.0:
         pitch = (torch.rand(num, device=env.device) * 2 - 1) * sitting_tilt_max
         roll  = (torch.rand(num, device=env.device) * 2 - 1) * sitting_tilt_max
         cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
         cr = torch.cos(roll  * 0.5); sr = torch.sin(roll  * 0.5)
-        # ZYX intrinsic Euler â†’ quaternion (yaw * pitch * roll).
+        # ZYX intrinsic Euler Ã¢â€ â€™ quaternion (yaw * pitch * roll).
         sit_w = cr * cp * cy + sr * sp * sy
         sit_x = sr * cp * cy - cr * sp * sy
         sit_y = cr * sp * cy + sr * cp * sy
@@ -4426,16 +4388,16 @@ def set_random_ground_state(
     is_stand = u >= p_sit
 
     # Face-up partial-roll noise: rotate the supine pose about the body's long
-    # axis by uniform Â±face_up_roll_max. WHY (2026-07, back-recovery was
-    # seed-lucky): the reward landscape between supine and prone is FLAT —
-    # upright_linear (cos tilt) is â‰ˆ0 through the whole roll, height doesn't
-    # change — so rolling off the back only pays via the front-rise path that
+    # axis by uniform Ã‚Â±face_up_roll_max. WHY (2026-07, back-recovery was
+    # seed-lucky): the reward landscape between supine and prone is FLAT â€”
+    # upright_linear (cos tilt) is Ã¢â€°Ë†0 through the whole roll, height doesn't
+    # change â€” so rolling off the back only pays via the front-rise path that
     # follows, a long-horizon dependency that noisy exploration rarely finds
     # from a perfectly flat supine start. With roll noise, a fraction of
     # face-up spawns start near-on-side (partway along the roll): the policy
     # learns roll-completion from easy starts and generalizes back to flat
-    # supine — a built-in reverse curriculum. Uniform sampling keeps every
-    # difficulty represented (flat back |roll|<15Â° â‰ˆ 17% at Â±90Â°), so no
+    # supine â€” a built-in reverse curriculum. Uniform sampling keeps every
+    # difficulty represented (flat back |roll|<15Ã‚Â° Ã¢â€°Ë† 17% at Ã‚Â±90Ã‚Â°), so no
     # annealing schedule is needed, and varied post-fall poses are realistic
     # DR for deployment anyway.
     if face_up_roll_max > 0.0:
@@ -4443,10 +4405,10 @@ def set_random_ground_state(
         ct = torch.cos(theta * 0.5)
         st = torch.sin(theta * 0.5)
         # Log-roll = rotation about the body's LONG axis, which is body z (the
-        # spine: trunk z is up when standing â†’ horizontal when lying). NOT body
-        # x — supine leaves body x pointing skyward, so an x-roll would only
+        # spine: trunk z is up when standing Ã¢â€ â€™ horizontal when lying). NOT body
+        # x â€” supine leaves body x pointing skyward, so an x-roll would only
         # spin the robot in place like the yaw noise already does.
-        # Body-frame rotation â†’ right-multiply: q_fu âŠ— [ct, 0, 0, st].
+        # Body-frame rotation Ã¢â€ â€™ right-multiply: q_fu Ã¢Å â€” [ct, 0, 0, st].
         w, x, y, z = face_up[:, 0], face_up[:, 1], face_up[:, 2], face_up[:, 3]
         face_up = torch.stack(
             [
@@ -4459,7 +4421,7 @@ def set_random_ground_state(
         )
 
     # Sitting and standing share the same upright orientation (identity + optional
-    # Â±sitting_tilt_max); they differ only in trunk height and joint pose.
+    # Ã‚Â±sitting_tilt_max); they differ only in trunk height and joint pose.
     new_quat = face_down.clone()
     new_quat[is_fu]    = face_up[is_fu]
     new_quat[is_sit]   = sitting[is_sit]
@@ -4506,11 +4468,11 @@ def set_random_ground_state(
             env.sim.data.qpos[sit_env_ids.unsqueeze(1).long(), cols.unsqueeze(0)] += noise
 
 
-# Deep-crouch anchor pose (velstand run-5): the "stuck" mid-recovery basin —
+# Deep-crouch anchor pose (velstand run-5): the "stuck" mid-recovery basin â€”
 # knees folded under the body, trunk pitched forward, feet flat. Values chosen
 # by extending the HOME zig-zag (hip fwd / knee back / ankle fwd, sign
 # conventions per the SIT keyframe fold directions) to deep flexion, inside
-# the Â±1.57 joint limits. hip_yaw/hip_roll/neck stay at HOME.
+# the Ã‚Â±1.57 joint limits. hip_yaw/hip_roll/neck stay at HOME.
 _CROUCH_ANCHOR_BY_NAME = {
     "left_hip_pitch": -1.15,
     "left_knee": 1.25,
@@ -4536,11 +4498,11 @@ def set_random_crouch_state(
 
     Reverse curriculum for the recovery last mile (velstand run-5 lesson):
     prone-init episodes spend most of their fallen budget getting TO the deep
-    crouch and are recycled shortly after reaching it, so the crouchâ†’stand
-    mile gets almost no on-policy data — the policy converged to parking
-    there. Seeding resets ACROSS that mile (depth Î» âˆˆ [depth_min, depth_max]
+    crouch and are recycled shortly after reaching it, so the crouchÃ¢â€ â€™stand
+    mile gets almost no on-policy data â€” the policy converged to parking
+    there. Seeding resets ACROSS that mile (depth ÃŽÂ» Ã¢Ë†Ë† [depth_min, depth_max]
     between standing and the deep-crouch anchor, trunk pitch and z scaled
-    with Î») makes the frontier dense from step 0 of the episode.
+    with ÃŽÂ») makes the frontier dense from step 0 of the episode.
     """
     if env_ids is None or len(env_ids) == 0:
         return
@@ -4550,8 +4512,8 @@ def set_random_crouch_state(
 
     lam = torch.rand(num, device=env.device) * (depth_max - depth_min) + depth_min
 
-    # Joints: lerp HOME â†’ anchor on the leg pitch chain, uniform noise on the
-    # servo joints only (passive_* backlash hinges have ±1° ranges — noise
+    # Joints: lerp HOME Ã¢â€ â€™ anchor on the leg pitch chain, uniform noise on the
+    # servo joints only (passive_* backlash hinges have Â±1Â° ranges â€” noise
     # there would spawn them pinned outside their limits).
     joints = asset.data.default_joint_pos[env_ids].clone()
     for name, anchor in _CROUCH_ANCHOR_BY_NAME.items():
@@ -4572,7 +4534,7 @@ def set_random_crouch_state(
     cy = torch.cos(yaw * 0.5); sy = torch.sin(yaw * 0.5)
     cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
     cr = torch.cos(roll * 0.5); sr = torch.sin(roll * 0.5)
-    # ZYX intrinsic Euler â†’ quaternion (yaw * pitch * roll), as in
+    # ZYX intrinsic Euler Ã¢â€ â€™ quaternion (yaw * pitch * roll), as in
     # set_random_ground_state's sitting branch.
     qw = cr * cp * cy + sr * sp * sy
     qx = sr * cp * cy - cr * sp * sy
@@ -4632,11 +4594,11 @@ def maybe_set_random_prone_orientation(
     """Reset event that overrides orientation to prone with probability `prone_prob`.
 
     ``so3_prob`` (2026-10, velstand stand-up coverage): fraction of the prone
-    slice that gets a UNIFORMLY random orientation instead of an exact Â±90Â°
+    slice that gets a UNIFORMLY random orientation instead of an exact Ã‚Â±90Ã‚Â°
     one, always with randomized servo joints (head included) and
-    ``joint_random_extra_z + so3_extra_z`` of extra clearance — the robot drops
+    ``joint_random_extra_z + so3_extra_z`` of extra clearance â€” the robot drops
     a few cm and lands in whatever rest state that pose gives. Covers the
-    "put down / fell somewhere odd" starts the Â±90Â° HOME-joint spawns never show.
+    "put down / fell somewhere odd" starts the Ã‚Â±90Ã‚Â° HOME-joint spawns never show.
 
     ``sit_prob``: an exclusive slice (after prone and crouch) reset into the
     sitting bucket of ``set_random_ground_state`` with ``sit_params`` (joint
@@ -4653,8 +4615,8 @@ def maybe_set_random_prone_orientation(
     ``joint_random_prob``: fraction of the prone slice whose SERVO joints are
     re-sampled uniformly over the central ``joint_range_frac`` of each joint's
     limits (velocities zeroed). Post-fall-like spawns (2026-09-10, protective
-    fall run 4): a real fall leaves the legs wherever the gait had them — hip
-    roll pinned at its limit, head yaw 1.7 rad off, knees anywhere — and the
+    fall run 4): a real fall leaves the legs wherever the gait had them â€” hip
+    roll pinned at its limit, head yaw 1.7 rad off, knees anywhere â€” and the
     policy recovered only 58-77% of face-up landings after a push vs 100% from
     HOME-pose face-up spawns. The remaining fraction keeps the HOME pose (the
     daemon's stand-from-init case).
@@ -4664,8 +4626,8 @@ def maybe_set_random_prone_orientation(
     overridden envs, `face_down_prob` picks face-down (belly) vs face-up (back).
 
     Also lifts z to [prone_z_min, prone_z_max] for the overridden envs so the
-    head/neck clearance is sufficient — the vel-env reset z (~0.125) would
-    clip the head through the ground at 90Â° pitch.
+    head/neck clearance is sufficient â€” the vel-env reset z (~0.125) would
+    clip the head through the ground at 90Ã‚Â° pitch.
 
     At prone_prob=2/3 and face_down_prob=0.5 you get a balanced 33/33/33 split
     of upright/face-down/face-up resets, which is the standard mixture for
@@ -4673,11 +4635,11 @@ def maybe_set_random_prone_orientation(
 
     With ``crouch_prob`` > 0, an additional exclusive slice of envs is reset
     into a random mid-recovery crouch via ``set_random_crouch_state`` (reverse
-    curriculum for the recovery last mile — see its docstring).
+    curriculum for the recovery last mile â€” see its docstring).
     """
     if prone_prob <= 0.0 and crouch_prob <= 0.0 and sit_prob <= 0.0:
         return
-    # env_ids=None means "all envs" (the initial global reset passes None —
+    # env_ids=None means "all envs" (the initial global reset passes None â€”
     # the old early-return silently skipped prone init there).
     if env_ids is None:
         env_ids = torch.arange(env.num_envs, device=env.device)
@@ -4717,7 +4679,7 @@ def maybe_set_random_prone_orientation(
 
 
 def _uniform_random_quat(n: int, device) -> torch.Tensor:
-    """Uniform random unit quaternions (w, x, y, z) — Shoemake's method."""
+    """Uniform random unit quaternions (w, x, y, z) â€” Shoemake's method."""
     a, b, c = torch.rand(n, 3, device=device).unbind(1)
     return torch.stack([
         torch.sqrt(1 - a) * torch.sin(2 * math.pi * b), torch.sqrt(1 - a) * torch.cos(2 * math.pi * b),
@@ -4764,7 +4726,7 @@ def face_down_prob_curriculum(
     """
     del env_ids
 
-    # NOTE: must update the live EventManager term_cfg, not env.cfg.events —
+    # NOTE: must update the live EventManager term_cfg, not env.cfg.events â€”
     # EventManager.__init__ does deepcopy(cfg), so mutating env.cfg.events is a no-op.
     event_cfg = env.event_manager.get_term_cfg(event_name)
 
@@ -4784,8 +4746,8 @@ class VelocityCommandCommandOnly(UniformVelocityCommand):
         super()._resample_command(env_ids)
         # Turn-in-place practice: for a fraction of envs, zero the linear velocity
         # and force a meaningful (away-from-zero) yaw command. Independent uniform
-        # sampling almost never produces "linâ‰ˆ0, |ang| large" (~2% of samples), so
-        # spinning on the spot was effectively untrained â†’ slow/unstable real-robot
+        # sampling almost never produces "linÃ¢â€°Ë†0, |ang| large" (~2% of samples), so
+        # spinning on the spot was effectively untrained Ã¢â€ â€™ slow/unstable real-robot
         # turning. Mirrors the base rel_forward_envs mechanism.
         p = getattr(self.cfg, "rel_turn_in_place_envs", 0.0)
         if p <= 0.0:
@@ -4803,7 +4765,7 @@ class VelocityCommandCommandOnly(UniformVelocityCommand):
         lo_frac = getattr(self.cfg, "turn_in_place_min_frac", 0.4)
         mag = torch.empty(len(turn_ids), device=self.device).uniform_(lo_frac * maxr, maxr)
         self.vel_command_b[turn_ids, 2] = sign * mag
-        # These envs must actually turn — un-mark them as standing (which would
+        # These envs must actually turn â€” un-mark them as standing (which would
         # zero the command) and refresh the world-frame reference copy.
         self.is_standing_env[turn_ids] = False
         self.vel_command_w[turn_ids] = self.vel_command_b[turn_ids]
@@ -4842,7 +4804,7 @@ class VelocityCommandCommandOnly(UniformVelocityCommand):
 @_dataclass(kw_only=True)
 class VelocityCommandCommandOnlyCfg(UniformVelocityCommandCfg):
     # Fraction of envs commanded to turn in place (lin=0, |ang| forced to
-    # [0.4Â·max, max]) each resample. 0 = disabled (base uniform sampling only).
+    # [0.4Ã‚Â·max, max]) each resample. 0 = disabled (base uniform sampling only).
     rel_turn_in_place_envs: float = 0.0
     # Lower bound of the forced turn-in-place |wz|, as a fraction of the range max.
     # 0.4 (historical) means in-place yaw below 0.4 rad/s is never trained (standing
@@ -4859,11 +4821,11 @@ class RelativeHeadingVelocityCommand(VelocityCommandCommandOnly):
     cmd[0] = lin_vel_x  (throttle: 0=coast, +push, -brake)
     cmd[1] = lin_vel_y  (unused, 0)
     cmd[2] = heading_error  (+ = target is to the right/CW, - = to the left/CCW)
-             0 â†’ go straight, Â±max = target is max_angle rad to the right/left
+             0 Ã¢â€ â€™ go straight, Ã‚Â±max = target is max_angle rad to the right/left
 
     During training: a random world-frame heading is sampled at each episode reset.
-    At every step, cmd[2] = clamp(wrap(current_yaw - target_yaw), Â±max_angle).
-    Positive when the robot is pointing CCW (left) of the target â†’ needs to turn right.
+    At every step, cmd[2] = clamp(wrap(current_yaw - target_yaw), Ã‚Â±max_angle).
+    Positive when the robot is pointing CCW (left) of the target Ã¢â€ â€™ needs to turn right.
 
     At inference: the user feeds cmd[2] directly.  Holding cmd[2] = constant gives
     a proportional heading correction = approximately constant turn rate.
@@ -4883,7 +4845,7 @@ class RelativeHeadingVelocityCommand(VelocityCommandCommandOnly):
     def _resample_command(self, env_ids: torch.Tensor) -> None:
         super()._resample_command(env_ids)
         n = len(env_ids)
-        # Sample random world-frame target heading uniformly in [-Ï€, Ï€]
+        # Sample random world-frame target heading uniformly in [-Ãâ‚¬, Ãâ‚¬]
         self._target_heading_w[env_ids] = (
             torch.rand(n, device=self.device) * 2.0 * math.pi - math.pi
         )
@@ -4891,13 +4853,13 @@ class RelativeHeadingVelocityCommand(VelocityCommandCommandOnly):
         self.vel_command_b[env_ids, 2] = 0.0
 
     def _update_command(self) -> None:
-        # Do NOT call super()._update_command() — it would run the heading
+        # Do NOT call super()._update_command() â€” it would run the heading
         # proportional controller and overwrite cmd[2] with a yaw rate.
         # Instead recompute heading error from scratch each step.
         quat = self.robot.data.root_link_quat_w  # (N, 4) [w, x, y, z]
         w, x, y, z = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
         current_yaw = torch.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
-        # Positive = target is CCW (left) of robot â†’ turn left. Standard convention.
+        # Positive = target is CCW (left) of robot Ã¢â€ â€™ turn left. Standard convention.
         delta = self._target_heading_w - current_yaw
         heading_error = torch.atan2(torch.sin(delta), torch.cos(delta))
         self.vel_command_b[:, 2] = heading_error.clamp(-self._heading_max, self._heading_max)
@@ -4918,12 +4880,12 @@ def heading_tracking_reward(
 ) -> torch.Tensor:
     """Reward for reducing heading error when cmd[2] encodes heading error.
 
-    Returns exp(-cmd[2]Â² / stdÂ²).
+    Returns exp(-cmd[2]Ã‚Â² / stdÃ‚Â²).
     - At error = 0 (on heading): reward = 1.0.
-    - At error = std: reward â‰ˆ 0.37 (strong gradient).
-    - At error = 1.0 rad with std=0.5: reward â‰ˆ 0.018 (nearly zero).
+    - At error = std: reward Ã¢â€°Ë† 0.37 (strong gradient).
+    - At error = 1.0 rad with std=0.5: reward Ã¢â€°Ë† 0.018 (nearly zero).
 
-    std=0.5 rad (â‰ˆ28Â°) gives a meaningful gradient across the expected range.
+    std=0.5 rad (Ã¢â€°Ë†28Ã‚Â°) gives a meaningful gradient across the expected range.
     """
     cmd = env.command_manager.get_command(command_name)
     heading_error = cmd[:, 2]
@@ -4946,7 +4908,7 @@ def skating_air_time_reward(
 
     When ``vel_gate_ref`` > 0 the reward is also multiplied by a forward-speed
     gate so lifting feet without propelling the body (tap-dancing on the spot)
-    earns nothing. ``threshold_min`` sets the shortest swing that counts — raise
+    earns nothing. ``threshold_min`` sets the shortest swing that counts â€” raise
     it to forbid a frantic high-cadence flutter.
     """
     from mjlab.sensor import ContactSensor
@@ -4966,10 +4928,10 @@ def skating_air_time_reward(
 
 
 def _forward_progress_gate(env: ManagerBasedRlEnv, v_ref: float) -> torch.Tensor | None:
-    """0â†’1 ramp in body forward speed: 0 when standing still, 1 at/above v_ref.
+    """0Ã¢â€ â€™1 ramp in body forward speed: 0 when standing still, 1 at/above v_ref.
 
     Used to gate stride-shaping rewards so that stepping which does NOT propel
-    the body (e.g. tap-dancing on the spot) earns nothing — the reward for the
+    the body (e.g. tap-dancing on the spot) earns nothing â€” the reward for the
     FORM of a stride is only paid when the stride actually does its JOB (moving
     forward). Returns None when disabled (v_ref <= 0)."""
     if v_ref <= 0.0:
@@ -4993,16 +4955,16 @@ def single_support_reward(
     alone converges to it.
 
     Per step, counting blades in contact:
-      - exactly 1 blade down (stride)  â†’ + clamp(cmd_x,0) Â· gate
-      - 2 blades down    (double supp) â†’ âˆ’ double_penalty Â· clamp(cmd_x,0)
-      - 0 blades down    (flight/hop)  â†’  0
+      - exactly 1 blade down (stride)  Ã¢â€ â€™ + clamp(cmd_x,0) Ã‚Â· gate
+      - 2 blades down    (double supp) Ã¢â€ â€™ Ã¢Ë†â€™ double_penalty Ã‚Â· clamp(cmd_x,0)
+      - 0 blades down    (flight/hop)  Ã¢â€ â€™  0
 
     The POSITIVE single-support reward is gated by forward speed (``vel_gate_ref``)
-    so stepping in place (no propulsion) earns nothing — kills the tap-dance hack.
+    so stepping in place (no propulsion) earns nothing â€” kills the tap-dance hack.
     The double-support penalty is small and UNGATED: brief double support during
     weight transfer / push-off is NORMAL skating, so we only lightly discourage
     PERMANENT double support (the swizzle) rather than forbid it. The real
-    anti-swizzle signal is skating_air_time — the swizzle never lifts a foot.
+    anti-swizzle signal is skating_air_time â€” the swizzle never lifts a foot.
     """
     from mjlab.sensor import ContactSensor
     sensor: ContactSensor = env.scene[sensor_name]
@@ -5033,18 +4995,18 @@ def glide_reward(
 ) -> torch.Tensor:
     """Reward the GLIDE phase of a stride: coast on ONE blade with quiet legs.
 
-    Nothing else rewards gliding — skating_air_time pays each swing, so the policy
+    Nothing else rewards gliding â€” skating_air_time pays each swing, so the policy
     maximises swing FREQUENCY (frantic kicking). This term pays staying on one
     foot and coasting, giving the policy a reason to slow down and commit to each
     stroke:
 
-        reward = single_support Â· forward_gate Â· stillness Â· (cmd_x >= 0)
+        reward = single_support Ã‚Â· forward_gate Ã‚Â· stillness Ã‚Â· (cmd_x >= 0)
 
-    - single_support: exactly ONE blade in contact. REQUIRED — this is the fix vs
+    - single_support: exactly ONE blade in contact. REQUIRED â€” this is the fix vs
       the earlier broken glide, which omitted it and let a two-blade swizzle-coast
       farm the reward and regress the gait.
-    - forward_gate = clamp(v_fwd,0,vel_ref)/vel_ref â†’ 0 when not moving forward.
-    - stillness = exp(-Î£ leg_joint_velÂ² / stillness_stdÂ²) â†’ high only when legs
+    - forward_gate = clamp(v_fwd,0,vel_ref)/vel_ref Ã¢â€ â€™ 0 when not moving forward.
+    - stillness = exp(-ÃŽÂ£ leg_joint_velÃ‚Â² / stillness_stdÃ‚Â²) Ã¢â€ â€™ high only when legs
       are quiet; a kick (fast joint motion) gets ~0, so only a real glide pays.
     - active on push/coast only (cmd_x >= 0); silent on brake.
     """
@@ -5074,10 +5036,10 @@ def leg_symmetry_reward(
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
     joint_bases: tuple = ("hip_yaw", "hip_roll", "hip_pitch", "knee", "ankle"),
 ) -> torch.Tensor:
-    """Reward left/right legs mirroring — the swizzle's defining symmetry.
+    """Reward left/right legs mirroring â€” the swizzle's defining symmetry.
 
     The robot uses mirrored L/R sign conventions, so a bilaterally-symmetric config
-    satisfies q_left + q_right â‰ˆ 0 per matched joint pair. Returns
+    satisfies q_left + q_right Ã¢â€°Ë† 0 per matched joint pair. Returns
     ``-mean_pairs |q_left + q_right|`` (L1, constant gradient); use with a POSITIVE
     weight so asymmetry is penalised and the symmetric swizzle is favoured. L/R index
     pairs are resolved once by name and cached on env.
@@ -5104,11 +5066,11 @@ def grounded_reward(
     sensor_name: str,
     command_name: str,
 ) -> torch.Tensor:
-    """Reward BOTH blades in contact — a classic swizzle stays grounded (no lifting).
+    """Reward BOTH blades in contact â€” a classic swizzle stays grounded (no lifting).
 
     Mirror of single_support_reward but rewarding double support (n_contact >= 2),
     scaled by |cmd_x| so it shapes the push phase in EITHER direction (forward or
-    backward — the swizzle env drives cmd_x < 0 as "go backward").
+    backward â€” the swizzle env drives cmd_x < 0 as "go backward").
     """
     from mjlab.sensor import ContactSensor
     sensor: ContactSensor = env.scene[sensor_name]
@@ -5127,12 +5089,12 @@ def gait_symmetry_penalty(
     """Penalize lopsided left/right foot usage (one blade doing most of the work).
 
     With symmetry augmentation OFF, nothing stops the policy learning an asymmetric
-    stride that pushes mostly with one leg — which veers and destabilises (esp. at
+    stride that pushes mostly with one leg â€” which veers and destabilises (esp. at
     launch). Accumulates per-foot swing time over the episode and penalises the
     normalised imbalance |L - R| / (L + R):
       - balanced alternating stride  -> ~0 (no penalty)
       - one foot swinging much more   -> ~1 (max penalty)
-    Only the CUMULATIVE imbalance is penalised — the instantaneous single-support
+    Only the CUMULATIVE imbalance is penalised â€” the instantaneous single-support
     asymmetry of a real stride (one foot swinging now) is fine.
     """
     from mjlab.sensor import ContactSensor
@@ -5156,13 +5118,13 @@ def heading_hold_reward(
     std: float = 0.4,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Reward holding the SPAWN heading (go straight) — corrective, angle-based.
+    """Reward holding the SPAWN heading (go straight) â€” corrective, angle-based.
 
     Rewards the yaw ANGLE staying near the heading captured at reset:
-        reward = exp(-wrap(yaw - yaw_spawn)Â² / stdÂ²)
+        reward = exp(-wrap(yaw - yaw_spawn)Ã‚Â² / stdÃ‚Â²)
 
     This is the RIGHT way to go straight (vs penalising yaw-RATE, which just tells
-    the policy 'never turn' â†’ it can't steer back and drifts open-loop). Here a
+    the policy 'never turn' Ã¢â€ â€™ it can't steer back and drifts open-loop). Here a
     drift lowers the reward, and the policy is free to yaw back to recover it.
 
     The spawn heading is captured per-env on the first step(s) after reset
@@ -5182,7 +5144,7 @@ def heading_hold_reward(
     env._heading_ref = torch.where(just_reset, yaw, env._heading_ref)
 
     err = yaw - env._heading_ref
-    err = torch.atan2(torch.sin(err), torch.cos(err))  # wrap to [-Ï€, Ï€]
+    err = torch.atan2(torch.sin(err), torch.cos(err))  # wrap to [-Ãâ‚¬, Ãâ‚¬]
     return torch.exp(-(err ** 2) / std ** 2)
 
 
@@ -5194,20 +5156,20 @@ def action_over_limit_penalty(
     """Penalise commanding a joint target beyond its hard limit (+ overshoot).
 
     Policy-side deterrent against over-driving a joint onto its mechanical stop:
-    e.g. hip_roll has a Â±0.38 rad limit but a Â±10 rad ctrlrange, so the low-kp
-    servo can be commanded far past the stop to slam it with max torque — a
+    e.g. hip_roll has a Ã‚Â±0.38 rad limit but a Ã‚Â±10 rad ctrlrange, so the low-kp
+    servo can be commanded far past the stop to slam it with max torque â€” a
     fragile sim-only trick that will not transfer.
 
-    Reads the commanded target (raw_action Â· scale + offset) and penalises only
+    Reads the commanded target (raw_action Ã‚Â· scale + offset) and penalises only
     the part BEYOND (hard_limit + overshoot):
 
-        penalty = Î£ relu(target - (hi + overshoot)) + relu((lo - overshoot) - target)
+        penalty = ÃŽÂ£ relu(target - (hi + overshoot)) + relu((lo - overshoot) - target)
 
     Unlike a qpos-limit penalty, this fires on the COMMAND, not the joint
-    position — so the joint may still reach its full range (command ≈ limit) and
+    position â€” so the joint may still reach its full range (command â‰ˆ limit) and
     no usable amplitude is stolen. Because it constrains the policy's OUTPUT, the
     learned behaviour is baked into the network and transfers to deployment
-    WITHOUT any env-side action clip (which would only exist in sim â†’ mismatch).
+    WITHOUT any env-side action clip (which would only exist in sim Ã¢â€ â€™ mismatch).
     ``overshoot`` gives the low-kp servo the headroom to reach near-limit targets
     under load; only the wild over-drive past that is penalised.
     """
@@ -5247,10 +5209,10 @@ class GroundPickPhaseCommand(UniformVelocityCommand):
     """Phase-encoding command for the ground pick / sit-stand tasks.
 
     Replaces the velocity command with a cyclic phase signal:
-        command = [cos(2Ï€*phase), sin(2Ï€*phase), 0]
+        command = [cos(2Ãâ‚¬*phase), sin(2Ãâ‚¬*phase), 0]
 
-    Phase âˆˆ [0, 0.5]: approach (go down).
-    Phase âˆˆ [0.5, 1.0]: return (come back up).
+    Phase Ã¢Ë†Ë† [0, 0.5]: approach (go down).
+    Phase Ã¢Ë†Ë† [0.5, 1.0]: return (come back up).
 
     Phase is randomized per environment on episode reset to decorrelate envs.
     Period defaults to 4s; override via the cfg.period field (sitstand uses 8s
@@ -5316,20 +5278,20 @@ class GroundPickPhaseCommandCfg(UniformVelocityCommandCfg):
 # Background: we deprecated the old NeckOffsetJointPositionAction +
 # disturbance-randomization approach (where head/body movement was an external
 # perturbation the policy was supposed to be robust to). That trained a weak,
-# indirect signal — see `project_neck_offset_decoupling.md` for the
+# indirect signal â€” see `project_neck_offset_decoupling.md` for the
 # post-mortem.
 #
-# Replacement: head and body pose are now *commands* — direct, dense policy
+# Replacement: head and body pose are now *commands* â€” direct, dense policy
 # inputs with tracking rewards. At deployment, the runtime feeds those slots
 # with whatever pose the user requests; at training, they're sampled uniformly
 # from per-dim ranges (kept non-zero from step 0 so input neurons stay alive)
 # and ramped via curriculum.
 #
 # Layout, unified across all microduck policies for runtime obs compatibility:
-#   command vector (13D) = [vx, vy, vtheta,           ← "twist" (velocity)
-#                           neck_pitch, head_pitch,   ← "head_pose" (deltas)
+#   command vector (13D) = [vx, vy, vtheta,           â† "twist" (velocity)
+#                           neck_pitch, head_pitch,   â† "head_pose" (deltas)
 #                           head_yaw, head_roll,
-#                           body_x, body_y, body_z,   ← "body_pose" (deltas)
+#                           body_x, body_y, body_z,   â† "body_pose" (deltas)
 #                           body_roll, body_pitch, body_yaw]
 # Total policy obs becomes 61D (51 - 3 + 13).
 # --------------------------------------------------------------------------- #
@@ -5342,7 +5304,7 @@ class UniformPoseCommand(CommandTerm):
     """Generic N-dim uniform pose command.
 
     Samples each dim independently uniform in cfg.ranges[i] = (lo, hi) and holds
-    the value between resamples. No metrics, no debug viz — keep it lightweight
+    the value between resamples. No metrics, no debug viz â€” keep it lightweight
     since we have many of these.
     """
 
@@ -5397,12 +5359,12 @@ class StandingGatedPoseCommand(UniformPoseCommand):
 
     Body control is a standing feature at deployment: while walking the runtime
     sends a zero body command. Sampled values live in ``_raw``; the exposed command
-    is ``_raw × is_standing_env`` of the twist term, re-applied every step (the twist
+    is ``_raw Ã— is_standing_env`` of the twist term, re-applied every step (the twist
     term can flip an env between standing and walking at its own resample). Requires
     the twist command to be registered BEFORE this one (CommandManager computes in
     insertion order; the base velocity cfg inserts twist first).
 
-    ``axis_zero_prob[i]``: per-axis probability that a resample zeroes that axis —
+    ``axis_zero_prob[i]``: per-axis probability that a resample zeroes that axis â€”
     on top of ``zero_command_prob`` (all-zero). VelStand uses it so that a share of
     tilt commands carries z == 0 (those frames are taught by the stand expert, which
     cannot crouch; see distill.py body routing).
@@ -5456,8 +5418,8 @@ class variable_posture_body_relaxed(_variable_posture):
     command (any of ``body_active_axes`` non-zero) use ``std_body``.
 
     Why (velstand body control, measured 2026-10): the standing stds are tight on
-    purpose (hip_roll 0.05 holds the 5Â° stance), but a commanded 10Â° trunk roll IS a
-    hip_roll change — pose fell 0.92 → 0.07/step while alpha_stand tracked it, and a
+    purpose (hip_roll 0.05 holds the 5Ã‚Â° stance), but a commanded 10Ã‚Â° trunk roll IS a
+    hip_roll change â€” pose fell 0.92 â†’ 0.07/step while alpha_stand tracked it, and a
     2 cm crouch costs about the whole z-tracking margin. Walking and zero-command
     standing see exactly the old term."""
 
@@ -5495,17 +5457,17 @@ def track_yaw_rate_fine(
     command_name: str,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Yaw-rate-only Gaussian, exp(-(wz_cmd - wz)Â²/stdÂ²), ADDED next to the stock
+    """Yaw-rate-only Gaussian, exp(-(wz_cmd - wz)Ã‚Â²/stdÃ‚Â²), ADDED next to the stock
     track_angular_velocity (which stays as is).
 
     Why (velstand yaw dead zone, 2026-10-01): counterfactual scoring (policy fed a bigger
     yaw command so it really steps + turns, reward at the true command) showed turning in
-    place barely beat standing still (+0.33/step at 0.6 rad/s) — the stock term's std
+    place barely beat standing still (+0.33/step at 0.6 rad/s) â€” the stock term's std
     0.71 is loose at small errors and it folds the roll/pitch rates that stepping creates
     into the yaw error. REPLACING it with a sharp yaw term (run sape62zb) made turning
-    WORSE (1.0 rad/s: 0.42 â†’ 0.16): a std-0.35 Gaussian has ~no gradient at the policy's
+    WORSE (1.0 rad/s: 0.42 Ã¢â€ â€™ 0.16): a std-0.35 Gaussian has ~no gradient at the policy's
     0.6 rad/s error. Adding a fine term keeps the stock term's far-error gradient and
-    prices small errors: margin at 0.6 rad/s +0.33 â†’ +0.97, at 1.0 +0.62 â†’ +1.05."""
+    prices small errors: margin at 0.6 rad/s +0.33 Ã¢â€ â€™ +0.97, at 1.0 +0.62 Ã¢â€ â€™ +1.05."""
     asset: Entity = env.scene[asset_cfg.name]
     cmd = env.command_manager.get_command(command_name)
     return torch.exp(-torch.square(cmd[:, 2] - asset.data.root_link_ang_vel_b[:, 2]) / std**2)
@@ -5517,12 +5479,12 @@ def upright_body_cmd_relative(
     command_name: str = "body_pose",
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """mjlab's flat-ground ``upright`` (exp(-|g_b,xy|Â²/stdÂ²)), measured against the
-    COMMANDED roll/pitch instead of level: target g_b = (sin Î¸, -sin Ï†Â·cos Î¸) for body
-    command roll Ï† = cmd[3], pitch Î¸ = cmd[4] (ZYX, same convention as
+    """mjlab's flat-ground ``upright`` (exp(-|g_b,xy|Ã‚Â²/stdÃ‚Â²)), measured against the
+    COMMANDED roll/pitch instead of level: target g_b = (sin ÃŽÂ¸, -sin Ãâ€ Ã‚Â·cos ÃŽÂ¸) for body
+    command roll Ãâ€  = cmd[3], pitch ÃŽÂ¸ = cmd[4] (ZYX, same convention as
     body_pose_tracking_locomotion). Identical to ``upright`` at zero command, so the
     walk and plain standing see exactly the old term; a commanded tilt is no longer
-    taxed by the strongest posture term in the stack (2.0, stdÂ²=0.05 â†’ a 10Â° tilt
+    taxed by the strongest posture term in the stack (2.0, stdÃ‚Â²=0.05 Ã¢â€ â€™ a 10Ã‚Â° tilt
     would cost 0.9/step, about what tracking that tilt pays)."""
     asset: Entity = env.scene[asset_cfg.name]
     quat = asset.data.body_link_quat_w[:, asset_cfg.body_ids, :].squeeze(1) if asset_cfg.body_ids else asset.data.root_link_quat_w
@@ -5559,16 +5521,16 @@ def head_pose_tracking(
 
     Mean over the 4 neck/head joints of exp(-(err/std)^2). Result is (N,) in
     [0, 1]. Mean form (vs sum-of-squares) keeps gradient alive when only one
-    joint is off — vs SOS where a single big error kills the whole reward.
+    joint is off â€” vs SOS where a single big error kills the whole reward.
 
     `std` is the per-joint tolerance: at err=std the per-joint reward is 1/e
     (~0.37). Pick std on the order of the command range so the gradient
     doesn't die as the curriculum widens.
 
     `fine_std` (optional) blends in a second, narrow Gaussian:
-    (1-fine_weight)Â·exp(-(err/std)Â²) + fine_weightÂ·exp(-(err/fine_std)Â²).
-    Rationale: a single wide std (0.5 rad â‰ˆ 29Â°) makes small errors nearly
-    free — a 10° gravity sag on the heavy head costs ~0.03 reward, so the
+    (1-fine_weight)Ã‚Â·exp(-(err/std)Ã‚Â²) + fine_weightÃ‚Â·exp(-(err/fine_std)Ã‚Â²).
+    Rationale: a single wide std (0.5 rad Ã¢â€°Ë† 29Ã‚Â°) makes small errors nearly
+    free â€” a 10Â° gravity sag on the heavy head costs ~0.03 reward, so the
     policy lets it droop. The narrow component (~0.1 rad) prices those small
     errors while the wide one keeps gradient alive at far commands during
     curriculum widening.
@@ -5576,7 +5538,7 @@ def head_pose_tracking(
     cmd has shape (N, 4) = deltas from default joint positions in the order
     [neck_pitch, head_pitch, head_yaw, head_roll].
 
-    On backlash models the measured angle is qpos[servo] + qpos[backlash] —
+    On backlash models the measured angle is qpos[servo] + qpos[backlash] â€”
     the OUTPUT link, which is also what the encoder obs
     (joint_pos_rel_backlash) reports. Measuring the servo alone would let the
     head droop the backlash play reward-free AND penalize the policy for
@@ -5614,7 +5576,7 @@ def head_pose_tracking(
     return per_joint.mean(dim=-1)
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # NaN-safe wrappers for the sensor-derived critic observations.
 #
 # `robot_state_is_nan` covers joint + root state, so every obs derived from
@@ -5623,10 +5585,10 @@ def head_pose_tracking(
 # which MuJoCo can return non-finite for while the integrated robot state is
 # still clean. They are critic-only, so a single sanitized step costs the
 # policy nothing, whereas letting the value through kills the entire run via
-# rsl_rl's check_nan. Sanitizing here does not hide real physics blowups —
+# rsl_rl's check_nan. Sanitizing here does not hide real physics blowups â€”
 # those still terminate through nan_state and show up as
 # Episode_Termination/nan_state in wandb.
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 
 def _finite(x: torch.Tensor) -> torch.Tensor:
@@ -5664,7 +5626,7 @@ def head_pose_bias_penalty(
     Why a separate DC term instead of just tightening that Gaussian's std:
     walking unavoidably shakes a head that is 38% of the robot's mass, so an
     instantaneous tight-tolerance term is a permanent tax on walking that no
-    policy can escape — measured at ~0.77/step against an air_time reward of
+    policy can escape â€” measured at ~0.77/step against an air_time reward of
     ~1.01/step, which is exactly what made velocity run 2026-08-20 abandon
     stepping altogether (wandb 5yay13u4). The steady-state droop IS escapable:
     the policy can bias its neck command up to cancel gravity sag. Averaging
@@ -5677,13 +5639,13 @@ def head_pose_bias_penalty(
     head_pose_tracking and the encoder obs.
 
     ``gate_height_low`` (optional): upright gate for recovery envs (standup /
-    velstand), same smoothstep shape and semantics as body_ang_vel_at_height —
+    velstand), same smoothstep shape and semantics as body_ang_vel_at_height â€”
     zero below gate_height_low or above gate_tilt_zero_deg tilt, full above
     gate_height_high and below gate_tilt_full_deg. The gate multiplies the
     ERROR feeding the EMA (not just the output): while fallen/rising the EMA
     sees zero and decays, so arriving upright starts the bias clock from ~0
     instead of charging the whole ground phase's accumulated error at the
-    finish line — that would be a reward wall right before recovery completes,
+    finish line â€” that would be a reward wall right before recovery completes,
     the exact failure mode of the retired head_impact_penalty. The output is
     gated too, so a fresh fall stops the charge immediately.
     """
@@ -5798,7 +5760,7 @@ def termination_param_curriculum(
     """Mutate a termination term's params at scheduled steps.
 
     TerminationManager keeps its own deepcopy of the cfg dict, so the live
-    term_cfgs list must be edited directly — env.cfg.terminations is a no-op.
+    term_cfgs list must be edited directly â€” env.cfg.terminations is a no-op.
     Useful for disabling a termination later in training (e.g. set
     bad_orientation's limit_angle to pi at iter N so the robot can fall over
     without ending the episode and learn to recover).
@@ -5844,13 +5806,13 @@ def body_pose_tracking_locomotion(
     x/y/yaw are measured *relative to the feet support polygon*, not the spawn
     origin. This makes the reward meaningful while the robot walks (or stands):
 
-      x, y  : trunk position âˆ’ feet-centroid, rotated into trunk body frame.
+      x, y  : trunk position Ã¢Ë†â€™ feet-centroid, rotated into trunk body frame.
               dx = +0.02 means "lean trunk 2 cm forward of foot centroid."
-      z     : trunk world height (− nominal_height) — locomotion-neutral.
-      roll  : trunk world roll                     — locomotion-neutral.
-      pitch : trunk world pitch                    — locomotion-neutral.
-      yaw   : trunk world yaw âˆ’ circular-mean(feet site yaws). dyaw = +0.3 rad
-              means "twist the trunk 17Â° relative to where the feet point."
+      z     : trunk world height (âˆ’ nominal_height) â€” locomotion-neutral.
+      roll  : trunk world roll                     â€” locomotion-neutral.
+      pitch : trunk world pitch                    â€” locomotion-neutral.
+      yaw   : trunk world yaw Ã¢Ë†â€™ circular-mean(feet site yaws). dyaw = +0.3 rad
+              means "twist the trunk 17Ã‚Â° relative to where the feet point."
 
     The body_pose_tracking_6d reward measures x/y/yaw vs spawn origin / world
     yaw, which kills the gradient as soon as the robot translates or turns. This
@@ -5873,7 +5835,7 @@ def body_pose_tracking_locomotion(
     foot_quat = asset.data.site_quat_w[:, feet_cfg.site_ids] # (N, 2, 4)
     feet_centroid = foot_pos.mean(dim=1)                     # (N, 3)
 
-    # Trunk xy in body frame relative to feet centroid (rotate world Î”xy by âˆ’yaw).
+    # Trunk xy in body frame relative to feet centroid (rotate world ÃŽâ€xy by Ã¢Ë†â€™yaw).
     dx_w = pos_w[:, 0] - feet_centroid[:, 0]
     dy_w = pos_w[:, 1] - feet_centroid[:, 1]
     cos_y = torch.cos(trunk_yaw)
@@ -5885,7 +5847,7 @@ def body_pose_tracking_locomotion(
     origin = env.scene.terrain.env_origins
     z_world = torch.nan_to_num(pos_w[:, 2] - origin[:, 2], nan=0.0)
 
-    # Feet yaws â†’ circular mean. NOTE: this depends on the site orientation
+    # Feet yaws Ã¢â€ â€™ circular mean. NOTE: this depends on the site orientation
     # matching the foot pointing direction; if the site frame is rotated, this
     # yaw reference may have an offset (constant per-env, so dyaw=0 still maps
     # to "feet-aligned").
@@ -5908,7 +5870,7 @@ def body_pose_tracking_locomotion(
     r_w = torch.exp(-(yaw_err   / angle_std) ** 2)
 
     # Per-axis weighted mean. Pass axis_weights=(0,0,1,1,1,1) to disable xy
-    # tracking — useful when xy lean is mechanically coupled to pitch/roll on
+    # tracking â€” useful when xy lean is mechanically coupled to pitch/roll on
     # the robot, making independent xy commands a noise source rather than a
     # learnable objective.
     wx, wy, wz, wr, wp, wyaw = axis_weights
@@ -5916,20 +5878,20 @@ def body_pose_tracking_locomotion(
     reward = (wx*r_x + wy*r_y + wz*r_z + wr*r_r + wp*r_p + wyaw*r_w) / max(total_w, 1e-6)
 
     # Optional gate: when vel_gate_command_name is set, scale the reward by a
-    # Gaussian on the velocity command's magnitude. With vel_gate_std â‰ˆ 0.1,
-    # the gate is ~1 when commanded velocity is 0 and decays to ~exp(-9)â‰ˆ0
-    # by |vel_cmd|≥0.3 — body tracking only meaningfully contributes when the
+    # Gaussian on the velocity command's magnitude. With vel_gate_std Ã¢â€°Ë† 0.1,
+    # the gate is ~1 when commanded velocity is 0 and decays to ~exp(-9)Ã¢â€°Ë†0
+    # by |vel_cmd|â‰¥0.3 â€” body tracking only meaningfully contributes when the
     # robot is supposed to be standing still. Avoids the tracking vs walking
     # conflict that prevented the previous run from learning either well.
     if vel_gate_command_name is not None:
-        # Gate on commanded LINEAR velocity only (xy) — turning in place still
+        # Gate on commanded LINEAR velocity only (xy) â€” turning in place still
         # leaves body pose meaningful, but walking forward/sideways doesn't.
         vel_cmd = env.command_manager.get_command(vel_gate_command_name)  # (N, 3)
         vel_mag = torch.linalg.vector_norm(vel_cmd[:, :2], dim=-1)
         gate = torch.exp(-(vel_mag / vel_gate_std) ** 2)
         reward = reward * gate
     # Hard standing gate (pairs with StandingGatedPoseCommand): pays only in envs whose
-    # twist command is a standing env — walking and turn-in-place envs get exactly 0,
+    # twist command is a standing env â€” walking and turn-in-place envs get exactly 0,
     # so body tracking never taxes the gait.
     if standing_gate_command_name is not None:
         standing = getattr(env.command_manager.get_term(standing_gate_command_name), "is_standing_env", None)
@@ -5949,7 +5911,7 @@ def pose_command_range_curriculum(
     range_stages: list of {step: int, ranges: tuple[(lo, hi), ...]}.
     The first stage applies before its step; latest passed stage wins.
     Always uses the live CommandManager term cfg (NOT env.cfg.commands) so
-    updates take effect — CommandManager keeps its own term refs and reads
+    updates take effect â€” CommandManager keeps its own term refs and reads
     `term.cfg.ranges` each resample.
     """
     del env_ids
@@ -5969,9 +5931,9 @@ def pose_command_range_curriculum(
     return torch.tensor(max_abs)
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # Gait-shaping penalties ported from mjlab_microban (microban velocity recipe).
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 def no_stepping_penalty(
     env: ManagerBasedRlEnv,
     sensor_name: str,
@@ -6006,7 +5968,7 @@ def feet_distance_penalty(
 
     Returns ``clamp(min_dist - d, min=0)`` per env (use with a negative weight),
     where ``d`` is the horizontal (xy) distance between the two foot sites.
-    Ported from mjlab_microban. Not wired into velocity yet — pinned for later.
+    Ported from mjlab_microban. Not wired into velocity yet â€” pinned for later.
     """
     asset: Entity = env.scene[asset_cfg.name]
     foot_pos_xy = asset.data.site_pos_w[:, asset_cfg.site_ids, :2]  # (N, 2, 2)
@@ -6014,20 +5976,20 @@ def feet_distance_penalty(
     return torch.clamp(min_dist - dist, min=0.0)
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # Non-accumulating domain randomization (restore-nominal-then-apply).
 #
 # The stock mdp.randomize_field with operation="add"/"scale" + mode="reset"
 # reads the CURRENT model value and applies the op to it, with no restore to
-# nominal — so on every episode reset the perturbation STACKS on the previous
+# nominal â€” so on every episode reset the perturbation STACKS on the previous
 # one and the parameter random-walks away from nominal over training. For
 # body_ipos (CoM) this was the long-standing microduck instability: the CoM
-# drifted centimeters off-center over hundreds of resets â†’ progressively
-# unbalanced robot â†’ falls more â†’ reward/episode-length collapse after the early
+# drifted centimeters off-center over hundreds of resets Ã¢â€ â€™ progressively
+# unbalanced robot Ã¢â€ â€™ falls more Ã¢â€ â€™ reward/episode-length collapse after the early
 # peak. These functions mirror randomize_mass_and_inertia: cache the nominal
-# once, restore it before each draw, then apply a freshly-sampled perturbation —
+# once, restore it before each draw, then apply a freshly-sampled perturbation â€”
 # so it is re-sampled per episode but never accumulates.
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 def randomize_com(
     env: ManagerBasedRlEnv,
     env_ids: torch.Tensor,
@@ -6057,7 +6019,7 @@ def randomize_com(
     mf = getattr(env.sim.model, field)
     # Key the cache by (field, body set): multiple randomize_com events can share
     # the same field (e.g. trunk + head both randomize body_ipos) and must NOT
-    # collide on a single _original_body_ipos attr — their body counts differ.
+    # collide on a single _original_body_ipos attr â€” their body counts differ.
     _bidx = body_indices.tolist() if hasattr(body_indices, "tolist") else list(body_indices)
     cache_attr = f"_original_{field}_" + "_".join(str(int(i)) for i in _bidx)
     # Cache nominal on first call (model[0] is still nominal at that point).
@@ -6088,7 +6050,7 @@ def randomize_dof_field_scaled(
 
     ``field`` doubles as the domain_randomization field name. NOTE: under the BAM
     actuator, dof_frictionloss and dof_damping are zeroed in edit_spec (BAM models
-    friction itself), so scaling them is a no-op — these only matter with the XML
+    friction itself), so scaling them is a no-op â€” these only matter with the XML
     position actuator. Kept correct to avoid the accumulation footgun if re-enabled.
     """
     if env_ids is None:
@@ -6119,7 +6081,7 @@ def randomize_dof_field_scaled(
 
 
 # =============================================================================
-# BallKick task — ball reset event, kick rewards, critic-only ball observations
+# BallKick task â€” ball reset event, kick rewards, critic-only ball observations
 # =============================================================================
 
 
@@ -6148,8 +6110,8 @@ def reset_ball_in_front_of_foot(
 
     ``offset`` is the nominal ball-center position in the robot's yaw frame:
     at HOME the right foot is centered at (0, -0.042) with the toe tip at
-    xâ‰ˆ0.034, so (0.08, -0.042) puts a 35mm-radius ball ~1cm in front of the
-    toe. ``noise_xy`` (uniform Â± per axis) is the placement DR: the policy is
+    xÃ¢â€°Ë†0.034, so (0.08, -0.042) puts a 35mm-radius ball ~1cm in front of the
+    toe. ``noise_xy`` (uniform Ã‚Â± per axis) is the placement DR: the policy is
     BLIND to the ball, so this is what forces a swing that works across the
     real-world placement error.
 
@@ -6197,12 +6159,12 @@ def ball_forward_velocity(
     Dense and linear-in-speed up to ``max_speed``: every extra bit of forward
     ball speed pays more every step the ball keeps rolling, so exploration
     nudges bootstrap the kick with no peak-detection machinery. Backward /
-    lateral ball motion earns 0 rather than a penalty — a mis-hit shouldn't
+    lateral ball motion earns 0 rather than a penalty â€” a mis-hit shouldn't
     scare the policy away from contacting the ball at all.
 
     With ``max_speed`` set to a TARGET speed (rather than a large cap), pair
     with ``ball_speed_overshoot_penalty``: the reward saturating at the target
-    alone does NOT remove "harder is better" — a harder kick keeps the ball
+    alone does NOT remove "harder is better" â€” a harder kick keeps the ball
     at/above the cap for more steps, so the rolling-time integral still grows
     with strike speed. The overshoot penalty is what makes the target the
     actual optimum.
@@ -6219,13 +6181,13 @@ def ball_speed_overshoot_penalty(
     target_speed: float = 1.0,
     max_penalty: float = 5.0,
 ) -> torch.Tensor:
-    """Ball forward speed in excess of ``target_speed`` (linear, â‰¥ 0).
+    """Ball forward speed in excess of ``target_speed`` (linear, Ã¢â€°Â¥ 0).
 
     Companion to ``ball_forward_velocity`` for a target-speed kick: below the
     target this is 0 (the capped linear reward provides the upward gradient);
     above it, each m/s of overshoot costs linearly every step it persists.
     Keep this term's |weight| BELOW the capped reward's weight so the combined
-    landscape peaks at the target with a gentler slope on the overshoot side —
+    landscape peaks at the target with a gentler slope on the overshoot side â€”
     erring slightly hard must stay cheaper than not kicking at all.
     """
     ball: Entity = env.scene[asset_name]
@@ -6241,7 +6203,7 @@ def single_foot_grounded_reward(
 ) -> torch.Tensor:
     """Binary reward: 1 while the sensed foot touches the terrain.
 
-    Single-foot variant of ``feet_grounded_reward`` — used to pin the SUPPORT
+    Single-foot variant of ``feet_grounded_reward`` â€” used to pin the SUPPORT
     foot during the kick (anti-hop): swinging the right leg is free, lifting
     the left foot costs this reward every step.
     """
@@ -6260,7 +6222,7 @@ def ball_pos_in_base(
     """Ball position relative to the robot root, in the robot's base frame.
 
     CRITIC-ONLY observation (asymmetric actor-critic): the deployed policy has
-    no ball sensing, so the actor must stay blind to the ball — the critic can
+    no ball sensing, so the actor must stay blind to the ball â€” the critic can
     still use it to predict the kick payoff.
     """
     robot: Entity = env.scene["robot"]
@@ -6283,15 +6245,15 @@ def ball_vel_in_base(
 
 
 # --------------------------------------------------------------------------- #
-# Tâche SPIN — rotation rapide sur place sur rollers                            #
+# TÃ¢che SPIN â€” rotation rapide sur place sur rollers                            #
 # --------------------------------------------------------------------------- #
 # Enveloppe de phase : la commande du slot bouton porte une phase, qui pilote
-# une VITESSE DE LACET cible en trapèze (et non une pose comme le crouch).
+# une VITESSE DE LACET cible en trapÃ¨ze (et non une pose comme le crouch).
 #   [0, accel_end)        0.5 s   0 -> rate_max    (lancement)
-#   [accel_end, hold_end) 1.6 s   rate_max         (régime)
+#   [accel_end, hold_end) 1.6 s   rate_max         (rÃ©gime)
 #   [hold_end, brake_end) 0.5 s   rate_max -> 0    (freinage)
 #   [brake_end, 1.0)      1.4 s   0                (repos debout)
-# Aire sous l'enveloppe sur un cycle = 2.1 * SPIN_RATE_MAX rad. À 3.0 rad/s :
+# Aire sous l'enveloppe sur un cycle = 2.1 * SPIN_RATE_MAX rad. Ã€ 3.0 rad/s :
 # 2.1 * 3.0 = 6.3 rad ~ 1 tour (et non ~2, comme avec l'ancienne cible 6.0).
 SPIN_PERIOD = 4.0
 SPIN_RATE_MAX = 3.0
@@ -6327,17 +6289,17 @@ def spin_gate_by_phase(
     hold_end: float = SPIN_HOLD_END,
     brake_end: float = SPIN_BRAKE_END,
 ) -> torch.Tensor:
-    """Porte de shaping dans [0,1] = enveloppe normalisée.
+    """Porte de shaping dans [0,1] = enveloppe normalisÃ©e.
 
     Vaut 0 sur tout le segment de repos : les amorces (ciseau des jambes,
-    différentiel des roues) ne s'appliquent que pendant lancement + régime, donc
-    le robot revient en station neutre avant de rendre la main à la policy roller.
+    diffÃ©rentiel des roues) ne s'appliquent que pendant lancement + rÃ©gime, donc
+    le robot revient en station neutre avant de rendre la main Ã  la policy roller.
     """
     return spin_rate_by_phase(phase, rate_max, accel_end, hold_end, brake_end) / rate_max
 
 
 def spin_phase_from_command(cmd: torch.Tensor) -> torch.Tensor:
-    """Récupère la phase [0,1) depuis la commande [cos(2πφ), sin(2πφ), 0] du slot."""
+    """RÃ©cupÃ¨re la phase [0,1) depuis la commande [cos(2Ï€Ï†), sin(2Ï€Ï†), 0] du slot."""
     return (torch.atan2(cmd[:, 1], cmd[:, 0]) / (2 * torch.pi)) % 1.0
 
 
@@ -6382,11 +6344,11 @@ def spin_rate_track(
     brake_end: float = SPIN_BRAKE_END,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Objectif principal du spin : suivre la vitesse de lacet cible Ï‰*(Ï†).
+    """Objectif principal du spin : suivre la vitesse de lacet cible Ãâ€°*(Ãâ€ ).
 
-    ω_z est pris en repère corps (c'est ce que voit le gyro de l'IMU, donc ce que
+    Ï‰_z est pris en repÃ¨re corps (c'est ce que voit le gyro de l'IMU, donc ce que
     la policy observe). Une rotation dans le mauvais sens est plus punie que
-    l'immobilité, la gaussienne étant centrée sur une cible positive.
+    l'immobilitÃ©, la gaussienne Ã©tant centrÃ©e sur une cible positive.
     """
     asset: Entity = env.scene[asset_cfg.name]
     omega_z = asset.data.root_link_ang_vel_b[:, 2]
@@ -6403,16 +6365,16 @@ def spin_rate_l1(
     brake_end: float = SPIN_BRAKE_END,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Bootstrap L1 : gradient constant vers la cible même quand la gaussienne
-    de `spin_rate_track` sature loin de la cible. À utiliser avec un poids
-    POSITIF (la valeur retournée est déjà négative)."""
+    """Bootstrap L1 : gradient constant vers la cible mÃªme quand la gaussienne
+    de `spin_rate_track` sature loin de la cible. Ã€ utiliser avec un poids
+    POSITIF (la valeur retournÃ©e est dÃ©jÃ  nÃ©gative)."""
     asset: Entity = env.scene[asset_cfg.name]
     omega_z = asset.data.root_link_ang_vel_b[:, 2]
     target = _spin_target_rate(env, command_name, rate_max, accel_end, hold_end, brake_end)
     return -torch.abs(omega_z - target)
 
 
-SPIN_LAUNCH_DRIFT_SCALE = 0.2  # atténuation du coût de dérive pendant le lancement
+SPIN_LAUNCH_DRIFT_SCALE = 0.2  # attÃ©nuation du coÃ»t de dÃ©rive pendant le lancement
 
 
 def spin_stay_in_place(
@@ -6422,22 +6384,22 @@ def spin_stay_in_place(
     accel_end: float = SPIN_ACCEL_END,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Coût ‖v_xy‖² du tronc : tourner SUR PLACE, et tuer l'élan d'entrée.
+    """CoÃ»t â€–v_xyâ€–Â² du tronc : tourner SUR PLACE, et tuer l'Ã©lan d'entrÃ©e.
 
-    Pas d'état de référence (contrairement à une dérive mesurée depuis le reset),
-    donc reste valide sur les 5 cycles d'un épisode. À utiliser avec un poids
-    NÉGATIF.
+    Pas d'Ã©tat de rÃ©fÃ©rence (contrairement Ã  une dÃ©rive mesurÃ©e depuis le reset),
+    donc reste valide sur les 5 cycles d'un Ã©pisode. Ã€ utiliser avec un poids
+    NÃ‰GATIF.
 
-    ATTÉNUÉ PENDANT LE LANCEMENT : sur `[0, accel_end)` le robot doit pousser au
-    sol pour s'injecter du moment angulaire, et l'état d'entrée lui donne jusqu'à
-    0.3 m/s qu'il est censé CONVERTIR en rotation. Facturer la translation à plein
-    tarif à cet instant s'oppose donc directement à l'objectif. Le coût est
-    multiplié par `launch_scale` sur ce seul segment, et vaut plein tarif ensuite
-    (régime, freinage, repos) où « sur place » est le vrai critère.
+    ATTÃ‰NUÃ‰ PENDANT LE LANCEMENT : sur `[0, accel_end)` le robot doit pousser au
+    sol pour s'injecter du moment angulaire, et l'Ã©tat d'entrÃ©e lui donne jusqu'Ã 
+    0.3 m/s qu'il est censÃ© CONVERTIR en rotation. Facturer la translation Ã  plein
+    tarif Ã  cet instant s'oppose donc directement Ã  l'objectif. Le coÃ»t est
+    multipliÃ© par `launch_scale` sur ce seul segment, et vaut plein tarif ensuite
+    (rÃ©gime, freinage, repos) oÃ¹ Â« sur place Â» est le vrai critÃ¨re.
 
-    Contrairement aux autres amorces du spin, ce terme n'est PAS éteint par
+    Contrairement aux autres amorces du spin, ce terme n'est PAS Ã©teint par
     `spin_gate_by_phase` : pendant le repos on veut justement qu'il reste plein,
-    puisque c'est là que le robot doit être immobile.
+    puisque c'est lÃ  que le robot doit Ãªtre immobile.
     """
     asset: Entity = env.scene[asset_cfg.name]
     v_xy = asset.data.root_link_lin_vel_b[:, :2]
@@ -6452,21 +6414,21 @@ def spin_stay_in_place(
     return cost * scale
 
 
-# Demi-voie mesurée sur le modèle rollers (pose HOME, sites left_foot/right_foot) :
-# 0.0499 m, contre 0.03 m estimé au spec. Conséquence mécanique de SPIN_RATE_MAX
-# (A1) : différentiel attendu = 2*SPIN_RATE_MAX*demi_voie/r, r = 0.0175 m.
-# À l'ancienne cible 6.0 rad/s : 2*6.0*0.0499/0.0175 = 34.2 rad/s (retenu comme
-# 34.0, soit +71% par rapport aux 20.0 estimés au spec -> seuil de 30% dépassé).
-# À la nouvelle cible 3.0 rad/s : 2*3.0*0.0499/0.0175 = 17.1 rad/s. Laisser 34.0
-# ici plafonnerait le terme à tanh(17.1/34) = 0.47 de son propre maximum, ce qui
+# Demi-voie mesurÃ©e sur le modÃ¨le rollers (pose HOME, sites left_foot/right_foot) :
+# 0.0499 m, contre 0.03 m estimÃ© au spec. ConsÃ©quence mÃ©canique de SPIN_RATE_MAX
+# (A1) : diffÃ©rentiel attendu = 2*SPIN_RATE_MAX*demi_voie/r, r = 0.0175 m.
+# Ã€ l'ancienne cible 6.0 rad/s : 2*6.0*0.0499/0.0175 = 34.2 rad/s (retenu comme
+# 34.0, soit +71% par rapport aux 20.0 estimÃ©s au spec -> seuil de 30% dÃ©passÃ©).
+# Ã€ la nouvelle cible 3.0 rad/s : 2*3.0*0.0499/0.0175 = 17.1 rad/s. Laisser 34.0
+# ici plafonnerait le terme Ã  tanh(17.1/34) = 0.47 de son propre maximum, ce qui
 # affaiblirait exactement le shaping qu'on veut renforcer (cf. spin_stay_in_place).
-SPIN_WHEEL_OMEGA_SCALE = 17.0  # rad/s ; recalibré sur la demi-voie mesurée et SPIN_RATE_MAX = 3.0
+SPIN_WHEEL_OMEGA_SCALE = 17.0  # rad/s ; recalibrÃ© sur la demi-voie mesurÃ©e et SPIN_RATE_MAX = 3.0
 
 
 def spin_wheel_differential_from_values(
     diff: torch.Tensor, gate: torch.Tensor, omega_scale: float
 ) -> torch.Tensor:
-    """Fonction pure : tanh du différentiel de roues, portée par gate, clampée ≥ 0."""
+    """Fonction pure : tanh du diffÃ©rentiel de roues, portÃ©e par gate, clampÃ©e â‰¥ 0."""
     return gate * torch.tanh(torch.clamp(diff, min=0.0) / omega_scale)
 
 
@@ -6479,11 +6441,11 @@ def spin_wheel_differential(
     hold_end: float = SPIN_HOLD_END,
     brake_end: float = SPIN_BRAKE_END,
 ) -> torch.Tensor:
-    """Récompense la rotation EN ROULEMENT (et non en patinage).
+    """RÃ©compense la rotation EN ROULEMENT (et non en patinage).
 
     Pour un spin anti-horaire, le patin gauche recule et le droit avance ; les 4
-    roues tournant positif en marche avant, cela donne Ï‰_D âˆ’ Ï‰_G > 0. Le tanh
-    sature à `omega_scale` pour éviter la course à la vitesse de roue.
+    roues tournant positif en marche avant, cela donne Ãâ€°_D Ã¢Ë†â€™ Ãâ€°_G > 0. Le tanh
+    sature Ã  `omega_scale` pour Ã©viter la course Ã  la vitesse de roue.
     """
     asset: Entity = env.scene["robot"]
     lf_ids, _ = asset.find_joints("passive_LF_?wheel")
@@ -6509,10 +6471,10 @@ def spin_grounded(
     hold_end: float = SPIN_HOLD_END,
     brake_end: float = SPIN_BRAKE_END,
 ) -> torch.Tensor:
-    """Les deux lames au sol pendant le spin — empêche « je saute et je vrille ».
+    """Les deux lames au sol pendant le spin â€” empÃªche Â« je saute et je vrille Â».
 
-    Variante de `grounded_reward` du swizzle, qui n'est pas réutilisable ici :
-    elle se pondère par cmd_x, qui vaut cos(2πφ) sur la commande de phase.
+    Variante de `grounded_reward` du swizzle, qui n'est pas rÃ©utilisable ici :
+    elle se pondÃ¨re par cmd_x, qui vaut cos(2Ï€Ï†) sur la commande de phase.
     """
     from mjlab.sensor import ContactSensor
 
@@ -6535,12 +6497,12 @@ def leg_antisymmetry(
     hold_end: float = SPIN_HOLD_END,
     brake_end: float = SPIN_BRAKE_END,
 ) -> torch.Tensor:
-    """Amorce le CISEAU des jambes (une avant / une arrière) pendant le spin.
+    """Amorce le CISEAU des jambes (une avant / une arriÃ¨re) pendant le spin.
 
     Le robot a des conventions de signe MIROIR gauche/droite : une pose
-    symétrique satisfait q_G + q_D ≈ 0 (cf. `leg_symmetry_reward`), donc le
-    ciseau satisfait q_G ≈ q_D. On retourne `gate(φ) · (−mean|q_G − q_D|)` — à
-    utiliser avec un poids POSITIF, décroissant par curriculum : l'amorce
+    symÃ©trique satisfait q_G + q_D â‰ˆ 0 (cf. `leg_symmetry_reward`), donc le
+    ciseau satisfait q_G â‰ˆ q_D. On retourne `gate(Ï†) Â· (âˆ’mean|q_G âˆ’ q_D|)` â€” Ã 
+    utiliser avec un poids POSITIF, dÃ©croissant par curriculum : l'amorce
     s'efface pour laisser la policy affiner son propre geste.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -6560,12 +6522,12 @@ def leg_antisymmetry(
 
 
 # =============================================================================
-# Backlash model — encoder-through-backlash joint observations
+# Backlash model â€” encoder-through-backlash joint observations
 # =============================================================================
 # The backlash model (robot_groundcontact_backlash.xml) puts an unactuated
 # ``passive_<joint>_backlash`` hinge in series with each servo joint. The link
 # angle is qpos[servo] + qpos[backlash], and the real encoder sits on the
-# OUTPUT side of the play — it reads the sum. These obs replace joint_pos_rel /
+# OUTPUT side of the play â€” it reads the sum. These obs replace joint_pos_rel /
 # joint_vel_rel in backlash tasks (see tasks/backlash.py) so the policy sees
 # exactly what the runtime will feed it. The asset_cfg regex is expected to
 # select only the servo joints (the usual ``^(?!passive_).*``).
@@ -6576,7 +6538,7 @@ def _backlash_encoder_ids(
     asset: Entity,
     asset_cfg: SceneEntityCfg,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """(main_ids, backlash_ids, mask) — cached per (entity, joint selection).
+    """(main_ids, backlash_ids, mask) â€” cached per (entity, joint selection).
 
     mask is 1.0 where a matching passive_<name>_backlash joint exists, so the
     same obs functions run unchanged on models without backlash joints.
@@ -6619,7 +6581,7 @@ def joint_pos_rel_backlash(
 
     Returns (qpos[servo] + qpos[backlash]) - default[servo]. With biased=True
     the per-env encoder-calibration bias is applied to the servo reading (one
-    encoder per servo â†’ one bias per joint; the backlash summand stays raw).
+    encoder per servo Ã¢â€ â€™ one bias per joint; the backlash summand stays raw).
     """
     asset: Entity = env.scene[asset_cfg.name]
     main_ids, bl_ids, mask = _backlash_encoder_ids(env, asset, asset_cfg)
@@ -6647,27 +6609,27 @@ def joint_vel_rel_backlash(
     return vel - default_joint_vel[:, main_ids]
 
 
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-# Sitâ†”Stand posture command + posture-conditioned rewards (sitstand env).
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
+# SitÃ¢â€ â€Stand posture command + posture-conditioned rewards (sitstand env).
 #
 # One policy, both directions: the command is a single sit/stand flag carried
 # in the twist slot (cmd = [sit_flag, 0, 0], so "stand" is the all-zero
-# command — same deployment idle as every other policy). All task rewards
+# command â€” same deployment idle as every other policy). All task rewards
 # below select their target (SIT keyframe + SIT_Z vs HOME + STAND_Z) from the
 # live command, per env, so the same reward stack drives the descent, the
-# seated rest, the rise and the standing rest. Uses the _servo_* helpers â†’
+# seated rest, the rise and the standing rest. Uses the _servo_* helpers Ã¢â€ â€™
 # backlash-model compatible.
-# â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 
 
 class SitStandCommand(UniformVelocityCommand):
     """Posture command: cmd = [sit_flag, 0, 0] with dwell-time resampling and a
     SLEWED internal target blend.
 
-    sit_flag âˆˆ {0.0, 1.0}. Resampled by the command manager on the cfg's
+    sit_flag Ã¢Ë†Ë† {0.0, 1.0}. Resampled by the command manager on the cfg's
     resampling_time_range (the dwell time in each posture) and on episode
     reset. cfg.sit_prob is the probability a resample commands SIT; with the
-    reset-state mix this trains all four (start-state × command) combinations,
+    reset-state mix this trains all four (start-state Ã— command) combinations,
     including "hold what you're already doing".
 
     ``alpha`` (0 = STAND target, 1 = SIT target) slews toward the flag at a
@@ -6675,7 +6637,7 @@ class SitStandCommand(UniformVelocityCommand):
     posture_* rewards track. THE anti-crash mechanism: with a binary target,
     arriving early pays the full goal-state jackpot for every step saved,
     while the linear speed-cap penalties integrate to a bounded excess-
-    distance cost — an instant drop beat a 1 s descent by ~7×. With the
+    distance cost â€” an instant drop beat a 1 s descent by ~7Ã—. With the
     slewed target, being AHEAD of the ramp scores ~0 on the height/composite
     stack (z far from the commanded height), so tracking the slow setpoint IS
     the argmax; the caps remain as backstops for overshoot/bounce. The OBS
@@ -6683,7 +6645,7 @@ class SitStandCommand(UniformVelocityCommand):
     response to a flip is the ~ramp_s glide).
 
     On episode reset, alpha is initialised from the robot's ACTUAL trunk
-    height, not the flag — a seated spawn must not be dragged upward by a
+    height, not the flag â€” a seated spawn must not be dragged upward by a
     stand-initialised ramp (and vice versa).
     """
 
@@ -6750,7 +6712,7 @@ class SitStandCommandCfg(UniformVelocityCommandCfg):
     class_type: type = SitStandCommand
     # Probability that a resample commands SIT (vs STAND).
     sit_prob: float = 0.5
-    # Seconds for the internal target blend to traverse STANDâ†”SIT in full.
+    # Seconds for the internal target blend to traverse STANDÃ¢â€ â€SIT in full.
     ramp_s: float = 2.0
     # Rest heights, used to initialise the blend from the spawn state.
     sit_z: float = 0.060
@@ -6761,7 +6723,7 @@ class SitStandCommandCfg(UniformVelocityCommandCfg):
 
 
 def _posture_blend(env: ManagerBasedRlEnv, command_name: str) -> torch.Tensor:
-    """Target blend âˆˆ [0, 1] (0 = STAND, 1 = SIT) for the posture rewards.
+    """Target blend Ã¢Ë†Ë† [0, 1] (0 = STAND, 1 = SIT) for the posture rewards.
 
     Uses the SitStandCommand's slewed ``alpha`` (the moving setpoint) when the
     term exposes it; falls back to the raw binary flag otherwise.
@@ -6862,10 +6824,10 @@ def posture_height_l1(
     stand_z: float,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """L1 companion to ``posture_height_gaussian`` — the transition driver.
+    """L1 companion to ``posture_height_gaussian`` â€” the transition driver.
 
     While the robot rests in the *wrong* posture this charges a constant
-    per-step cost (~|Î”z| = 55 mm), which is what makes "ignore the command"
+    per-step cost (~|ÃŽâ€z| = 55 mm), which is what makes "ignore the command"
     a net-negative strategy in both directions.
     """
     del asset_cfg
@@ -6887,8 +6849,8 @@ def posture_composite(
     head_command_name: str = "head_pose",
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Multiplicative goal score vs the commanded posture (heightÂ·uprightÂ·pose
-    [Â·head]).
+    """Multiplicative goal score vs the commanded posture (heightÃ‚Â·uprightÃ‚Â·pose
+    [Ã‚Â·head]).
 
     The posture-conditioned version of ``standing_composite_score``: a
     deficiency in any factor collapses the whole term, so partial-sum
@@ -6898,10 +6860,10 @@ def posture_composite(
     ``head_std`` (optional): adds a fourth factor on the neck/head joints vs
     the ``head_pose`` command (same error convention as head_pose_tracking).
     Without it the goal state is head-blind: the trained policy rested with
-    the head dangling to the floor — trunk upright, legs in pose, z on target
+    the head dangling to the floor â€” trunk upright, legs in pose, z on target
     all held while the head hung, costing only the light tracking term. With
     the factor, "arrived" REQUIRES the head at its commanded pose, so head
-    assist stays free mid-transition (composite is â‰ˆ0 there anyway) but must
+    assist stays free mid-transition (composite is Ã¢â€°Ë†0 there anyway) but must
     be retracted to collect the goal reward.
     """
     asset = env.scene[asset_cfg.name]
@@ -6947,11 +6909,11 @@ def posture_stillness(
 ) -> torch.Tensor:
     """Reward trunk stillness while AT the commanded posture, upright.
 
-    Generalizes ``seated_stillness`` to both rest states: exp(-(|v|/std)Â²)
-    gated by a smoothstep on |z âˆ’ commanded z| (full inside ``band_full``,
-    zero beyond ``band_zero`` â†’ inactive during transitions) and by trunk
-    tilt (a tilted rest — back/face/side — earns nothing). Additionally gated
-    on the target ramp being COMPLETE (|flag âˆ’ alpha| small), so stillness
+    Generalizes ``seated_stillness`` to both rest states: exp(-(|v|/std)Ã‚Â²)
+    gated by a smoothstep on |z Ã¢Ë†â€™ commanded z| (full inside ``band_full``,
+    zero beyond ``band_zero`` Ã¢â€ â€™ inactive during transitions) and by trunk
+    tilt (a tilted rest â€” back/face/side â€” earns nothing). Additionally gated
+    on the target ramp being COMPLETE (|flag Ã¢Ë†â€™ alpha| small), so stillness
     never pays mid-transition. Makes "rest quietly, upright, at the commanded
     height" the peak of the stack.
     """
@@ -6987,12 +6949,12 @@ def posture_rise_bootstrap(
     """Upward-vz reward, active only when STAND is commanded and z < max_height.
 
     The standup-env lesson: destination-only rewards have zero gradient at
-    zero motion, so "stay seated and eat the L1" is a local optimum — paying
+    zero motion, so "stay seated and eat the L1" is a local optimum â€” paying
     for the rise *motion* itself makes any attempt immediately positive.
     Gated off above ``max_height`` (set just ABOVE the stand target so the
     final cm still pays; gating at exactly STAND_Z parks the policy short).
     Zero whenever SIT is commanded, so it can never fight the descent.
-    ``max_vz`` caps the rewarded speed (any rise â‰¥ the cap earns the same, so
+    ``max_vz`` caps the rewarded speed (any rise Ã¢â€°Â¥ the cap earns the same, so
     an explosive launch can't out-earn a gentle one).
     """
     asset = env.scene[asset_cfg.name]
@@ -7022,13 +6984,13 @@ def trunk_upward_velocity_penalty(
     return -torch.clamp(vz - max_up_vel, min=0.0)
 
 
-# â”€â”€ Seated fall-back hardening (sitstand, 2026-10) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬ Seated fall-back hardening (sitstand, 2026-10) Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # Real-robot report: an abrupt head move while seated tips the robot BACKWARD;
-# it stays leaned (~30Â°) in the sit pose and the neck servo overloads. Sim
+# it stays leaned (~30Ã‚Â°) in the sit pose and the neck servo overloads. Sim
 # battery (claude_experiments/sitstand_head_bench.py) reproduced it: fast head
 # wiggles / pitch-down+yaw jumps tip 30-45% of seated robots, none recover,
-# neck |τ| 5-8× the calm value. Training never had (a) fast head commands —
-# the head command only resamples every few seconds — nor (b) any leaned-back
+# neck |Ï„| 5-8Ã— the calm value. Training never had (a) fast head commands â€”
+# the head command only resamples every few seconds â€” nor (b) any leaned-back
 # seated state to recover from. The three terms below supply both + price the
 # overload directly.
 
@@ -7051,7 +7013,7 @@ def seated_head_command_jerk(
     """Interval event: abrupt head-command changes for SEATED envs.
 
     Each fire, each selected env (seated, with probability ``prob``) gets
-    either a sign flip of its current head command (``flip_frac`` of them —
+    either a sign flip of its current head command (``flip_frac`` of them â€”
     the fast stick wiggle, a full-range swing in one step) or a fresh
     uniform sample in the command's live ranges (an abrupt jump). With a
     short interval this produces the sub-second head motion the real robot
@@ -7089,11 +7051,11 @@ def seated_backward_tip(
 ) -> None:
     """Interval event: backward pitch kick for SEATED envs.
 
-    Adds |Ï‰| âˆˆ ang_vel_range about the trunk's lateral axis in the nose-up
-    (backward) direction — trunk_base +x is forward, +ω_y pitches nose-down,
-    so the kick is âˆ’Ï‰ along body y (in world frame). ``lateral_frac`` mixes a
-    random Â± roll component (backward-diagonal falls). Generates physically
-    consistent leaned-back seated states — the recovery frontier that no
+    Adds |Ãâ€°| Ã¢Ë†Ë† ang_vel_range about the trunk's lateral axis in the nose-up
+    (backward) direction â€” trunk_base +x is forward, +Ï‰_y pitches nose-down,
+    so the kick is Ã¢Ë†â€™Ãâ€° along body y (in world frame). ``lateral_frac`` mixes a
+    random Ã‚Â± roll component (backward-diagonal falls). Generates physically
+    consistent leaned-back seated states â€” the recovery frontier that no
     spawn covers (teleporting into a lean at sit height penetrates the floor).
     """
     if env_ids is None or len(env_ids) == 0:
@@ -7123,17 +7085,17 @@ def neck_torque_when_tilted(
     torque_scale: float = 0.1,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Cost (≥ 0 → NEGATIVE weight): mean (|τ_neck| / torque_scale)² × gate.
+    """Cost (â‰¥ 0 â†’ NEGATIVE weight): mean (|Ï„_neck| / torque_scale)Â² Ã— gate.
 
     The overload symptom: leaned back in the sit pose, the neck holds the
     heavy head cantilevered against gravity at near-stall torque. Gate =
-    posture blend (SIT target) × BACKWARD lean (projected gravity x < 0;
-    trunk +x is forward) × tilt ramp (0 below ``tilt_start_deg``, full above
-    ``tilt_full_deg``). Upright head control (seated ~3-5Â°), standing, the
-    rise (blend â†’ 0) and forward head-assisted descents pay nothing; once
+    posture blend (SIT target) Ã— BACKWARD lean (projected gravity x < 0;
+    trunk +x is forward) Ã— tilt ramp (0 below ``tilt_start_deg``, full above
+    ``tilt_full_deg``). Upright head control (seated ~3-5Ã‚Â°), standing, the
+    rise (blend Ã¢â€ â€™ 0) and forward head-assisted descents pay nothing; once
     leaned back, straining the neck costs and either recovering upright or
-    relaxing the head wins. ``torque_scale`` â‰ˆ the calm-vs-overload boundary
-    (seated calm |Ï„| â‰ˆ 0.02 Nm, leaned overload â‰ˆ 0.15 Nm).
+    relaxing the head wins. ``torque_scale`` Ã¢â€°Ë† the calm-vs-overload boundary
+    (seated calm |Ãâ€ž| Ã¢â€°Ë† 0.02 Nm, leaned overload Ã¢â€°Ë† 0.15 Nm).
     """
     asset: Entity = env.scene[asset_cfg.name]
     if not hasattr(env, "_neck_actuator_ids"):
@@ -7147,57 +7109,57 @@ def neck_torque_when_tilted(
     gate = gate * (g[:, 0] < 0.0).float() * _posture_blend(env, command_name)
     return cost * gate
 # ==============================================================================
-# Roulade (forward roll) task — episodic dynamic maneuver
+# Roulade (forward roll) task â€” episodic dynamic maneuver
 # ==============================================================================
 #
 # Third attempt at the roulade. What the first two taught us:
-#   • origin/roulade (phase-clock + time-windowed reward stages): plateaued
-#     face-down at ~90° — time windows are keyframes-in-time, campable local
-#     optima (the sit/standup lesson exactly). Also integrated -Ï‰_y as forward
-#     progress, which by this codebase's own convention (face-down = +90Â° pitch
-#     = rotation about +y, see set_random_ground_state) is the WRONG SIGN — the
+#   â€¢ origin/roulade (phase-clock + time-windowed reward stages): plateaued
+#     face-down at ~90Â° â€” time windows are keyframes-in-time, campable local
+#     optima (the sit/standup lesson exactly). Also integrated -Ãâ€°_y as forward
+#     progress, which by this codebase's own convention (face-down = +90Ã‚Â° pitch
+#     = rotation about +y, see set_random_ground_state) is the WRONG SIGN â€” the
 #     progress reward paid for backward rotation.
-#   • origin/roulade later commits (keyframe imitation): same waypoint-camping
+#   â€¢ origin/roulade later commits (keyframe imitation): same waypoint-camping
 #     family, dropped per feedback-episodic-pose-landing.
 #
 # This design uses the proven episodic recipe instead:
-#   • ONE dense progress signal: paid INCREMENTS of the max-so-far cumulative
-#     forward rotation (potential-based — a camping policy earns zero/step, a
-#     full roll earns exactly 2Ï€ worth no matter the path or speed).
-#   • Landing rewards (composite product, upright, height, rise velocity) are
-#     gated on ROLL COMPLETION (max rotation ≥ threshold) — state-based gates,
+#   â€¢ ONE dense progress signal: paid INCREMENTS of the max-so-far cumulative
+#     forward rotation (potential-based â€” a camping policy earns zero/step, a
+#     full roll earns exactly 2Ãâ‚¬ worth no matter the path or speed).
+#   â€¢ Landing rewards (composite product, upright, height, rise velocity) are
+#     gated on ROLL COMPLETION (max rotation â‰¥ threshold) â€” state-based gates,
 #     not clock-based. "Do nothing" earns nothing; standing at spawn earns
 #     nothing; only rolling opens the standing-attractor annuity.
-#   • Reverse curriculum via mid-roll spawns (the face-up partial-roll trick
-#     that fixed back-recovery): a slice of episodes starts pitched 50°–185°
+#   â€¢ Reverse curriculum via mid-roll spawns (the face-up partial-roll trick
+#     that fixed back-recovery): a slice of episodes starts pitched 50Â°â€“185Â°
 #     into the roll, tucked, optionally with forward angular momentum, and the
 #     rotation accumulator is initialized to the spawn angle so the progress
 #     accounting stays consistent.
 #
 # RUN-1 LESSON (2026-08): with unsupported rotation counting and uncapped
-# paid rate, the optimal policy is a violent ballistic whip ("breakdance") —
-# same 2Ï€, finishes sooner, more discounted annuity. Doesn't transfer. Fixes:
-#   • SUPPORT GATE: the accumulator only integrates while some robot geom
-#     touches the terrain (robot_ground_contact sensor) — a real roulade never
+# paid rate, the optimal policy is a violent ballistic whip ("breakdance") â€”
+# same 2Ãâ‚¬, finishes sooner, more discounted annuity. Doesn't transfer. Fixes:
+#   â€¢ SUPPORT GATE: the accumulator only integrates while some robot geom
+#     touches the terrain (robot_ground_contact sensor) â€” a real roulade never
 #     leaves the ground; airborne rotation now earns nothing and cannot open
 #     the completion gate.
-#   • HEAD LATCH: the landing annuity additionally requires head-ground
-#     contact to have occurred while accum was in the first-quadrant window —
+#   â€¢ HEAD LATCH: the landing annuity additionally requires head-ground
+#     contact to have occurred while accum was in the first-quadrant window â€”
 #     "went over the head" is a requirement, not a 0.5-weight suggestion.
-#   • PAID-RATE CAP: progress increments are capped at max_paid_rate; rotation
+#   â€¢ PAID-RATE CAP: progress increments are capped at max_paid_rate; rotation
 #     faster than the cap FORFEITS the excess (not deferred), so speed no
 #     longer pays. An explicit overspeed penalty backs this up.
 #
 # Per-env state on the env object (created lazily, reset by
 # reset_roulade_state):
-#   env._roulade_accum      — supported-only integral of forward pitch rate (rad)
-#   env._roulade_max        — max(accum) so far this episode (progress frontier)
-#   env._roulade_paid       — frontier already paid out by roulade_progress
-#   env._roulade_head_latch — True once the head touched ground mid-first-quadrant
+#   env._roulade_accum      â€” supported-only integral of forward pitch rate (rad)
+#   env._roulade_max        â€” max(accum) so far this episode (progress frontier)
+#   env._roulade_paid       â€” frontier already paid out by roulade_progress
+#   env._roulade_head_latch â€” True once the head touched ground mid-first-quadrant
 
-# Forward-roll sign: face-down is +90Â° pitch = rotation about body +y
+# Forward-roll sign: face-down is +90Ã‚Â° pitch = rotation about body +y
 # (set_random_ground_state convention), so forward roll = POSITIVE body-frame
-# Ï‰_y. Verified empirically (see claude_experiments smoke test): a positive
+# Ãâ€°_y. Verified empirically (see claude_experiments smoke test): a positive
 # qvel about +y pitches the robot nose-down/forward and drives accum upward.
 _ROULADE_FWD_SIGN = 1.0
 
@@ -7207,31 +7169,31 @@ _ROULADE_HEAD_SENSOR = "head_ground_contact"
 
 # Head-latch window: head-ground contact while accum is inside this window
 # marks the episode as a genuine over-the-head roll. In a real roulade the
-# head plants at ~60–120° of body rotation; the window is generous around it.
+# head plants at ~60â€“120Â° of body rotation; the window is generous around it.
 _HEAD_LATCH_LO = math.radians(20.0)
 _HEAD_LATCH_HI = math.radians(170.0)
 
 # Head-top axis in jaw_soft's LOCAL frame (measured empirically 2026-08-13:
 # world-up expressed in jaw_soft's frame with the robot settled at HOME).
-# The latch requires this axis to point DOWN at contact — "the flat top of
+# The latch requires this axis to point DOWN at contact â€” "the flat top of
 # the head on the floor", not the face or the side of the shell (run-5 fix:
 # the run-4 policy rolled over the shoulder, which still touched jaw_soft).
 _HEAD_TOP_AXIS = (0.882, 0.0, 0.471)
-# dot(top_axis_world, -z) threshold. Measured landmarks (trunk pitched 110Â°):
-# passive face-plant (neck at HOME) reads +0.6, full chin-tuck (neck_pitch âˆ’1,
-# head_pitch +1) reads −0.99 — 0.3 accepts partial tucks while staying far
+# dot(top_axis_world, -z) threshold. Measured landmarks (trunk pitched 110Ã‚Â°):
+# passive face-plant (neck at HOME) reads +0.6, full chin-tuck (neck_pitch Ã¢Ë†â€™1,
+# head_pitch +1) reads âˆ’0.99 â€” 0.3 accepts partial tucks while staying far
 # from any face/side contact.
 _HEAD_TOP_DOWN_MIN = 0.3
 
 # Sagittal flatness gate on the accumulator (run-5): in a clean forward roll
-# the body's LATERAL axis stays horizontal the whole way — its world-z
-# component is 2(q_yÂ·q_z + q_wÂ·q_x) â‰ˆ 0 for ANY amount of pure pitch, and
-# grows toward Â±1 as the roll goes over the shoulder instead. Full rotation
-# credit while the lateral axis is within ~30Â° of horizontal, zero beyond
-# ~60Â°: a side roll does not count as rotation, earns no progress, and never
+# the body's LATERAL axis stays horizontal the whole way â€” its world-z
+# component is 2(q_yÃ‚Â·q_z + q_wÃ‚Â·q_x) Ã¢â€°Ë† 0 for ANY amount of pure pitch, and
+# grows toward Ã‚Â±1 as the roll goes over the shoulder instead. Full rotation
+# credit while the lateral axis is within ~30Ã‚Â° of horizontal, zero beyond
+# ~60Ã‚Â°: a side roll does not count as rotation, earns no progress, and never
 # opens the landing gate.
-_FLAT_FULL = 0.5    # |lateral_axis_z| = sin(30Â°): full credit below
-_FLAT_ZERO = 0.866  # sin(60Â°): zero credit above
+_FLAT_FULL = 0.5    # |lateral_axis_z| = sin(30Ã‚Â°): full credit below
+_FLAT_ZERO = 0.866  # sin(60Ã‚Â°): zero credit above
 
 
 def _lateral_axis_z(quat: torch.Tensor) -> torch.Tensor:
@@ -7280,11 +7242,11 @@ def _update_roulade_accum(env: ManagerBasedRlEnv, asset: Entity) -> None:
     forward; backward rocking (wind-up) neither pays nor un-pays.
 
     SUPPORT GATE (run-1 fix): rotation is integrated only while the robot
-    touches the terrain — a roulade is a supported motion; ballistic flips
+    touches the terrain â€” a roulade is a supported motion; ballistic flips
     accumulate nothing, so they neither get paid nor open the completion gate.
 
     Also latches env._roulade_head_latch when the head touches the ground
-    while accum is inside the first-quadrant window — the landing annuity
+    while accum is inside the first-quadrant window â€” the landing annuity
     requires this, making "over the head" a hard requirement of the task.
     """
     _roulade_state(env)
@@ -7308,7 +7270,7 @@ def _update_roulade_accum(env: ManagerBasedRlEnv, asset: Entity) -> None:
                 env._roulade_accum < _HEAD_LATCH_HI
             )
             # Run-5: contact must be with the FLAT TOP of the head (top axis
-            # pointing at the floor) — face/side shell contacts don't latch.
+            # pointing at the floor) â€” face/side shell contacts don't latch.
             env._roulade_head_latch = env._roulade_head_latch | (
                 head_contact & in_window & _head_top_down(env, asset)
             )
@@ -7323,10 +7285,10 @@ def _roulade_completion_gate(
 ) -> torch.Tensor:
     """Smoothstep on the progress frontier: 0 below gate_lo rad, 1 above gate_hi.
 
-    State-based replacement for the old phase-clock landing window — it can
-    only be opened by actually rotating (while SUPPORTED — the accumulator is
+    State-based replacement for the old phase-clock landing window â€” it can
+    only be opened by actually rotating (while SUPPORTED â€” the accumulator is
     contact-gated), so neither pre-roll standing nor a ballistic flip collects.
-    With require_head=True the gate additionally requires the head latch —
+    With require_head=True the gate additionally requires the head latch â€”
     the episode must have rolled over the head to unlock the landing annuity.
     """
     _, max_accum, _ = _roulade_state(env)
@@ -7358,19 +7320,19 @@ def reset_roulade_state(
 ):
     """Reset to a standing start or a mid-roll state (reverse curriculum).
 
-    Standing bucket: upright (Â±standing_tilt_max pitch/roll noise), random yaw,
+    Standing bucket: upright (Ã‚Â±standing_tilt_max pitch/roll noise), random yaw,
     HOME joints (left from reset_robot_joints), z in [standing_z_min, _max].
-    ``forward_vel_range`` is the élan hook: a per-env forward base velocity
-    (body x, mapped to world through the spawn yaw) sampled uniformly — 0 for
+    ``forward_vel_range`` is the Ã©lan hook: a per-env forward base velocity
+    (body x, mapped to world through the spawn yaw) sampled uniformly â€” 0 for
     a standstill roll, widen it later to train rolls out of a walk.
 
-    Mid-roll bucket: pitched ``midroll_pitch_min..max`` into the roll (90Â° =
-    on the head, 180Â° = on the back), random yaw, legs lerped HOMEâ†’tuck by a
+    Mid-roll bucket: pitched ``midroll_pitch_min..max`` into the roll (90Ã‚Â° =
+    on the head, 180Ã‚Â° = on the back), random yaw, legs lerped HOMEÃ¢â€ â€™tuck by a
     per-env factor in ``tuck_factor_range``, z in [midroll_z_min, _max],
     optional forward angular momentum from ``midroll_omega_range``. The
     rotation accumulator is initialized to the spawn pitch so progress
-    accounting (and the completion gates) stay consistent: a 170Â° spawn only
-    gets paid for the remaining ~190Â°.
+    accounting (and the completion gates) stay consistent: a 170Ã‚Â° spawn only
+    gets paid for the remaining ~190Ã‚Â°.
     """
     if env_ids is None or len(env_ids) == 0:
         return
@@ -7397,7 +7359,7 @@ def reset_roulade_state(
 
     cp = torch.cos(pitch * 0.5); sp = torch.sin(pitch * 0.5)
     cr = torch.cos(roll * 0.5); sr = torch.sin(roll * 0.5)
-    # ZYX intrinsic Euler â†’ quaternion (yaw * pitch * roll), as in
+    # ZYX intrinsic Euler Ã¢â€ â€™ quaternion (yaw * pitch * roll), as in
     # set_random_ground_state.
     qw = cr * cp * cy + sr * sp * sy
     qx = sr * cp * cy - cr * sp * sy
@@ -7415,7 +7377,7 @@ def reset_roulade_state(
 
     servo_ids = _servo_joint_ids(env, asset)
 
-    # Mid-roll joints: lerp HOME â†’ tuck on the overridden joints, noise on all
+    # Mid-roll joints: lerp HOME Ã¢â€ â€™ tuck on the overridden joints, noise on all
     # servo joints (passive_* backlash hinges must stay at 0).
     mid_env_ids = env_ids[is_mid]
     if len(mid_env_ids) > 0 and tuck_overrides:
@@ -7434,9 +7396,9 @@ def reset_roulade_state(
         env.sim.data.qpos[mid_env_ids.unsqueeze(1), cols.unsqueeze(0)] += noise
 
     # Mid-roll forward angular momentum: rotation about body +y. MuJoCo free
-    # joint qvel[3:6] is the angular velocity in the BODY frame, so [0, Ï‰, 0]
+    # joint qvel[3:6] is the angular velocity in the BODY frame, so [0, Ãâ€°, 0]
     # is the forward-roll axis regardless of spawn yaw (verified in the smoke
-    # test — a yawed spawn still rolls straight ahead in its own frame).
+    # test â€” a yawed spawn still rolls straight ahead in its own frame).
     if len(mid_env_ids) > 0 and midroll_omega_range[1] > 0.0:
         omega = (
             torch.rand(len(mid_env_ids), device=env.device)
@@ -7445,7 +7407,7 @@ def reset_roulade_state(
         )
         env.sim.data.qvel[mid_env_ids, 4] = _ROULADE_FWD_SIGN * omega
 
-    # Élan hook: forward base velocity for STANDING spawns, body x → world xy
+    # Ã‰lan hook: forward base velocity for STANDING spawns, body x â†’ world xy
     # through the spawn yaw. (0, 0) = standstill start, disabled.
     stand_env_ids = env_ids[~is_mid]
     if len(stand_env_ids) > 0 and forward_vel_range[1] > 0.0:
@@ -7478,16 +7440,16 @@ def roulade_progress(
 ) -> torch.Tensor:
     """Pay increments of the progress frontier, up to one full roll.
 
-    reward = Î”(min(max_accum, target)) / (step_dt Â· target), CAPPED at
+    reward = ÃŽâ€(min(max_accum, target)) / (step_dt Ã‚Â· target), CAPPED at
     max_paid_rate rad/s of paid rotation. Nothing to farm by camping
     face-down (0/step), rocking below the frontier (0/step), or spinning past
-    2Ï€ (clamped). The accumulator is support-gated, so airborne rotation pays
+    2Ãâ‚¬ (clamped). The accumulator is support-gated, so airborne rotation pays
     nothing either.
 
     max_paid_rate (run-1 fix): rotation faster than the cap FORFEITS the
-    excess — the paid pointer still jumps to the frontier, it just pays the
+    excess â€” the paid pointer still jumps to the frontier, it just pays the
     capped amount. A violent whip therefore collects LESS total progress
-    reward than a controlled â‰¤cap roll, instead of the same total sooner.
+    reward than a controlled Ã¢â€°Â¤cap roll, instead of the same total sooner.
     """
     asset: Entity = env.scene[asset_cfg.name]
     _update_roulade_accum(env, asset)
@@ -7509,13 +7471,13 @@ def roulade_head_pivot(
 ) -> torch.Tensor:
     """Reward head-ground contact while rotating forward mid-roll.
 
-    contact × window(accum ∈ [angle_lo, angle_hi]) × clamp(ω_fwd/rate_norm, 0, 1)
-    × (0.3 + 0.7·top_down).
+    contact Ã— window(accum âˆˆ [angle_lo, angle_hi]) Ã— clamp(Ï‰_fwd/rate_norm, 0, 1)
+    Ã— (0.3 + 0.7Â·top_down).
     The rate factor is the anti-camping guard: a face-planted robot resting its
-    head on the floor has ω_fwd ≈ 0 and earns nothing — the term only pays for
+    head on the floor has Ï‰_fwd â‰ˆ 0 and earns nothing â€” the term only pays for
     pivoting OVER the head. The top_down factor (run-5) aligns this dense
     shaping with the latch: any head contact mid-roll pays 30%, contact on the
-    FLAT TOP (chin tucked) pays full — the gradient that teaches the tuck.
+    FLAT TOP (chin tucked) pays full â€” the gradient that teaches the tuck.
     """
     asset: Entity = env.scene[asset_cfg.name]
     _update_roulade_accum(env, asset)
@@ -7545,10 +7507,10 @@ def roulade_landing_composite(
     target_overrides: Optional[dict] = None,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """standing_composite_score × completion gate.
+    """standing_composite_score Ã— completion gate.
 
     The big annuity: once the roll is (nearly) complete, every step spent
-    standing at HOME pose pays — finishing on the feet and staying there
+    standing at HOME pose pays â€” finishing on the feet and staying there
     dominates every partial outcome. Zero before gate_lo of rotation, so the
     standing spawn cannot farm it by doing nothing.
     """
@@ -7573,7 +7535,7 @@ def roulade_upright_after_roll(
     gate_hi: float = math.radians(330.0),
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Linear cos(tilt) × completion gate — bootstrap pull toward vertical.
+    """Linear cos(tilt) Ã— completion gate â€” bootstrap pull toward vertical.
 
     Gradient from ANY orientation (the composite is near-zero far from the
     goal), but only after the roll: before gate_lo it is exactly zero, so it
@@ -7596,7 +7558,7 @@ def roulade_height_after_roll(
     gate_hi: float = math.radians(330.0),
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Broad height Gaussian × completion gate — pull up to standing height."""
+    """Broad height Gaussian Ã— completion gate â€” pull up to standing height."""
     asset: Entity = env.scene[asset_cfg.name]
     _update_roulade_accum(env, asset)
     z = torch.nan_to_num(
@@ -7615,12 +7577,12 @@ def roulade_landing_sharp(
     gate_hi: float = math.radians(330.0),
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Tight-std upright × height Gaussians × completion gate — the last mile.
+    """Tight-std upright Ã— height Gaussians Ã— completion gate â€” the last mile.
 
-    Run-4 fix for the 27Â°-lean / 1-cm-crouch end basin: the broad landing
+    Run-4 fix for the 27Ã‚Â°-lean / 1-cm-crouch end basin: the broad landing
     composite (upright_std 0.40) scores ~0.5 at that pose, so the policy
-    parks there. This is standup's two-layer lesson — the broad layers reach,
-    the sharp layers finish. At 27Â° tilt this term scores ~0.1 (real
+    parks there. This is standup's two-layer lesson â€” the broad layers reach,
+    the sharp layers finish. At 27Ã‚Â° tilt this term scores ~0.1 (real
     gradient); at vertical it pays ~1.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -7645,11 +7607,11 @@ def roulade_stand_tax(
 ) -> torch.Tensor:
     """SELF-NEGATING height L1 below target, active only after roll completion.
 
-    Returns −max(0, target − z) × completion_gate — use a POSITIVE weight
+    Returns âˆ’max(0, target âˆ’ z) Ã— completion_gate â€” use a POSITIVE weight
     (penalty sign convention). The run-3 fix for post-roll crumple-camping:
     the gated landing rewards made standing better than lying in a heap, but
-    the heap itself was FREE — with only positive gated terms, "stay crumpled"
-    collects â‰ˆ0/step, a comfortable basin (the standup static-sit lesson:
+    the heap itself was FREE â€” with only positive gated terms, "stay crumpled"
+    collects Ã¢â€°Ë†0/step, a comfortable basin (the standup static-sit lesson:
     the basin must be net NEGATIVE to force the rise). The gate keeps the
     roll itself untaxed, and requires the head latch so a no-roll episode
     can't be punished into weird avoidance behaviors.
@@ -7670,12 +7632,12 @@ def roulade_rise_velocity(
     gate_hi: float = math.radians(260.0),
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """com_upward_velocity × late-roll gate — bootstrap the exit rise.
+    """com_upward_velocity Ã— late-roll gate â€” bootstrap the exit rise.
 
-    The second half of a roulade (supine â†’ sitting-up â†’ standing) is the
+    The second half of a roulade (supine Ã¢â€ â€™ sitting-up Ã¢â€ â€™ standing) is the
     face-up recovery problem, and the standup env proved end-state rewards
     alone have zero gradient at zero motion there: pay for rising vz directly.
-    Gated to open from ~180Â° (on the back) so pre-roll bobbing earns nothing,
+    Gated to open from ~180Ã‚Â° (on the back) so pre-roll bobbing earns nothing,
     and gated off above max_height so it can't be farmed by hopping.
     """
     asset: Entity = env.scene[asset_cfg.name]
@@ -7693,13 +7655,13 @@ def roulade_overspeed_penalty(
     omega_max: float = 4.0,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """max(0, |ω_y| − omega_max)² — quadratic tax on whip-speed rotation.
+    """max(0, |Ï‰_y| âˆ’ omega_max)Â² â€” quadratic tax on whip-speed rotation.
 
     Positive quantity; use a negative weight. Complements the paid-rate cap
     in roulade_progress: the cap removes the INCENTIVE to rotate faster than
     ~3 rad/s, this adds an explicit COST above omega_max, so "violent" is
     strictly worse than "controlled" rather than merely not-better. A
-    controlled full roll (~2–3 rad/s average) never touches it.
+    controlled full roll (~2â€“3 rad/s average) never touches it.
     """
     asset: Entity = env.scene[asset_cfg.name]
     omega_y = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 1], nan=0.0)
@@ -7711,7 +7673,7 @@ def roulade_flatness_penalty(
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """(lateral-axis world-z)² — dense gradient toward a sagittal roll.
+    """(lateral-axis world-z)Â² â€” dense gradient toward a sagittal roll.
 
     Positive quantity; use a negative weight. Zero when standing, zero
     through an arbitrarily deep CLEAN forward roll (pure pitch keeps the
@@ -7727,8 +7689,8 @@ def roulade_sagittal_penalty(
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Rotation out of the sagittal plane: body-frame Ï‰_xÂ² + Ï‰_zÂ² (positive;
-    use a negative weight). Ï‰_y is the roll axis and stays free."""
+    """Rotation out of the sagittal plane: body-frame Ãâ€°_xÃ‚Â² + Ãâ€°_zÃ‚Â² (positive;
+    use a negative weight). Ãâ€°_y is the roll axis and stays free."""
     asset: Entity = env.scene[asset_cfg.name]
     omega_b = asset.data.root_link_ang_vel_b
     return torch.nan_to_num(omega_b[:, 0].pow(2) + omega_b[:, 2].pow(2), nan=0.0)
@@ -7738,1445 +7700,29 @@ def roulade_lateral_velocity_penalty(
     env: ManagerBasedRlEnv,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    """Body-frame lateral (y) linear velocity² — keeps the roll straight."""
+    """Body-frame lateral (y) linear velocityÂ² â€” keeps the roll straight."""
     asset: Entity = env.scene[asset_cfg.name]
     return torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 1].pow(2), nan=0.0)
 
 
-# ==============================================================================
-# Sideflip task — run up, jump, full lateral (barrel) flip, land on the feet
-# ==============================================================================
+# ---- Reference tracking ------------------------------------------------------
 #
-# Unlike the roulade (a SUPPORTED roll), the sideflip is BALLISTIC: it must
-# leave the ground, rotate 2Ï€ about the body's forward (x) axis while airborne,
-# and come back down on the feet. The state machine therefore INVERTS the
-# roulade's support gate: rotation is credited only while airborne, one air
-# phase at a time, and the landing annuity opens only after a touchdown that
-# followed a full rotation IN THAT SAME AIR PHASE — chained bounces cannot
-# accumulate a flip.
+# The task is "match this measured trajectory", not a hand-tuned reward stack:
+# every constant of an old-style stack (launch vz, air-rotation target, landing
+# gate) is tied to one gravity and one flight budget, and each of them silently
+# becomes wrong when either changes. A reference carries those numbers implicitly,
+# in the physics that produced it.
 #
-# Three hard, state-based gates (no phase clock — the roulade/sitstand lesson):
-#   1. RUN-UP: forward displacement while grounded reaches RUNUP_MIN before
-#      takeoff. Latched at takeoff; progress and landing rewards are zero
-#      without it, so an in-place jump/flip cannot farm the task stack.
-#   2. FLIGHT: rotation accumulates only with the feet off the ground, and
-#      only while the body's forward axis stays horizontal (a forward
-#      somersault about y is rejected by the purity gate).
-#   3. TOUCHDOWN: landing terms require a feet-first landing after max_rot in
-#      the current air phase passed the completion gate. Non-foot ground
-#      contact is a crash and ends the episode.
-#
-# Physics note: at 9.81 m/s² a 0.6 m/s takeoff gives ~0.12 s of air time —
-# impossible for 2Ï€. The env runs at SIDEFLIP_GRAVITY (set in the cfg), which
-# is why gravity is an env-level constant rather than a CLI option.
-#
-# Per-env state (created lazily, reset by reset_sideflip_state):
-#   env._sideflip_rot        — rotation accumulated in the CURRENT air phase
-#   env._sideflip_max        — frontier of _sideflip_rot (progress/gate)
-#   env._sideflip_paid       — frontier already paid by sideflip_progress
-#   env._sideflip_run_dist   — forward displacement before takeoff
-#   env._sideflip_run_upright— same, accumulated only near standing height
-#                              (what sideflip_runup pays: no crouched running)
-#   env._sideflip_run_real   — forward displacement, never seeded by a spawn
-#   env._sideflip_run_paid   — run-up distance already paid
-#   env._sideflip_launch_rise — grounded CoM rise before takeoff (push-off)
-#   env._sideflip_launch_paid— launch rise already paid
-#   env._sideflip_grounded_prev — previous step's feet-contact state
-#   env._sideflip_took_off   — a real jump has started this episode
-#   env._sideflip_in_flight  — currently inside an un-landed air phase
-#   env._sideflip_landed     — a completed flip has touched down (latch)
-#   env._sideflip_runup_ok   — takeoff happened after enough run-up, upright
-#   env._sideflip_plant_evt  — takeoff after a real run, above the height gate
-#   env._sideflip_takeoff_z  — trunk height latched at that takeoff (diagnostic)
-
-# Flip direction: rotation about body +x. Positive roll about x tips the body
-# up-axis toward -y; either direction is a valid sideflip, but a single fixed
-# sign avoids splitting the policy between mirrored solutions.
-_SIDEFLIP_SIGN = 1.0
-
-# Sensor names (must match the env cfg). Feet-only contact defines flight;
-# whole-robot contact minus feet defines a crash.
-_SIDEFLIP_FOOT_SENSOR = "feet_ground_contact"
-_SIDEFLIP_ROBOT_GROUND_SENSOR = "robot_ground_contact"
-
-# A takeoff is a feet-air transition with upward velocity. At g = 0.6 a 1 cm
-# hop leaves the ground at ~0.11 m/s and a 3 cm hop at ~0.19 m/s; the scripted
-# crouch→release in scripts/probe_sideflip.py measured 0.14–0.20 m/s. Walking
-# swing phases move the body up far less (~0.02–0.06 m/s). 0.10 arms every
-# real jump with margin. Arming too strictly is the dangerous failure (a
-# weak-but-real hop would never start a phase and could never earn rotation
-# credit); arming too loosely is nearly harmless (a walk step earns no
-# rotation, it only pauses run-up accumulation while the foot is in the air).
-_SIDEFLIP_TAKEOFF_VZ_MIN = 0.10
-
-# Run-up requirement (metres of forward displacement before takeoff). This is
-# the skill the task is really about: the duck has to RUN, because only the
-# approach can buy the rotation a flip at ~0.3 g needs. 0.30 m is 4–5 microduck
-# steps — long enough that the viewer shows a run, short enough that the jump and
-# the landing still fit inside the episode. MIN is the latch for the flip
-# rewards, TARGET caps the one-shot potential.
-_SIDEFLIP_RUNUP_MIN = 0.15
-_SIDEFLIP_RUNUP_TARGET = 0.30
-
-# Takeoff height gate — the duck may not launch from a crouch. Standing trunk
-# height is STAND_Z = 0.117 m (measured); the g = 3 policy ran in a deep crouch
-# and still flipped, which produced a low-CoM flip that is not the maneuver and
-# cannot transfer. 0.102 m is 1.5 cm below standing: reachable while upright,
-# unreachable from a sitting run. Applied to BOTH the run-up latch (so a
-# crouched takeoff earns no flip credit) and the plant bonus.
-_SIDEFLIP_TAKEOFF_Z_MIN = 0.102
-
-# Running posture. The g = 3 viewer showed a duck that ran in a permanent
-# crouch ("cháº¡y ngá»“i"): a low CoM is easier to balance, and nothing priced it.
-# The fix is NOT an additive tax on crouching — a constant tax on the only
-# motion the policy can produce makes "stand still" win (the attempt-tax
-# failure mode). Instead the run-up potential is paid on the UPRIGHT-GATED
-# forward distance: metres travelled forward while the trunk is near standing
-# height. Crouched running then earns ~nothing, upright running earns full
-# credit, and the gradient (âˆ‚payment/âˆ‚z > 0 while moving) pulls the trunk up.
-# LO is a deep crouch (no credit), HI is just below standing (full credit, so
-# the natural bob of a gait is not taxed).
-#
-# These are DEFAULTS. The live window lives on the env and is raised by
-# sideflip_posture_curriculum: over 2500 iterations at the final window the
-# measured run height never moved off 0.061–0.079 m, because going from a 5 cm
-# squat straight to standing height is a different gait, not a nudge. The
-# curriculum asks for 1.4 cm at a time.
-_SIDEFLIP_RUN_Z_LO = 0.060
-_SIDEFLIP_RUN_Z_HI = 0.112
-# "Running" for the posture diagnostic: forward body speed above this.
-_SIDEFLIP_RUN_SPEED_MIN = 0.15
-
-# The plant bridge is a RUN-then-jump, not a shuffle-then-hop. Without a
-# forward-speed requirement at takeoff the policy farmed it by shuffling 15 cm,
-# standing tall and hopping straight up: sideflip_plant stayed at ~1.2 while
-# sideflip_progress decayed 1.24 -> 0.82 and the run shrank by 60%. A standing
-# hop has vx ~ 0, a running plant has 0.2-0.4 m/s.
-_SIDEFLIP_PLANT_VX_MIN = 0.20
-
-# ... and it is a RUN-then-jump, not a CROUCH-then-hop. Measured on model_10000
-# (eval_sideflip, 12 stand spawns): the approach was 0.055 m tall — a 5 cm squat —
-# yet the trunk was 0.118 m at takeoff, because it stood up during the push-off.
-# The bridge was gated on RAW ground distance, so a crouch-waddle followed by a
-# tall hop collected the full 8.0 while the upright-gated run-up potential paid
-# ~0. That is the same jackpot one level deeper. Gating the bridge on the
-# UPRIGHT-gated distance (the same quantity sideflip_runup pays on) removes it:
-# a squatting approach can no longer buy the transition at all.
-# 0.10 m is two-thirds of RUNUP_DISTANCE_MIN, so a tall run reaches it in the
-# same 2-3 steps the walk-up already uses, while a crouch run earns exactly 0.
-_SIDEFLIP_PLANT_UPRIGHT_MIN = 0.10
-
-# Wind-up gate. This USED to ramp in over the first 10 cm, i.e. it paid for
-# rolling the trunk over the planted foot during the WHOLE approach — and the
-# viewer saw exactly that: the duck banked into the turn from the first step
-# ("phải nhảy ngang nên nó không chạy thẳng"). The maneuver the user described
-# is: run straight, THEN plant one foot and lean into the flip. So the ramp is
-# now inverted — zero credit below _SIDEFLIP_WINDUP_GATE_MIN (the approach is
-# already 10 cm long), full credit 5 cm later, right at the plant.
-_SIDEFLIP_WINDUP_GATE_MIN = 0.10
-_SIDEFLIP_WINDUP_GATE_RAMP = 0.05
-
-# Re-jump: leaving the ground again after a completed flip has landed. The
-# maneuver is run â†’ flip â†’ balance, and a policy that keeps hopping (observed:
-# 5–6 flips in a row) is not doing it. One takeoff after the landing gate is
-# latched costs a single penalty event (see sideflip_rejump_penalty).
-_SIDEFLIP_REJUMP_VZ_MIN = 0.15
-
-# Settle: how long "standing still, upright, after a completed flip" has to be
-# held for full credit, and how still "still" is.
-_SIDEFLIP_SETTLE_TIME = 0.40      # seconds held for the full bonus
-_SIDEFLIP_SETTLE_TILT = math.radians(12.0)
-_SIDEFLIP_SETTLE_SPEED = 0.08     # m/s, |forward| body velocity
-_SIDEFLIP_SETTLE_OMEGA = 1.5      # rad/s, |roll rate|
-
-# Head posture, grounded only (running and balancing). Servo indices 5/6 are
-# neck_pitch / head_pitch (see the joint layout invariant); yaw/roll are left
-# free. The head is ~38% of this robot's mass, so with nothing pricing it the
-# neck servos sag: the viewer showed a duck running with its head bowed and
-# then finishing upright with the head thrown back.
-#
-# Weight note: this is a rate term (mjlab multiplies every term by dt), so the
-# per-step charge is weight * dev * dt. At -0.08 the term was worth ~0.05 over a
-# whole episode against an 8.0 flip — 0.6% of the stack, i.e. invisible, which is
-# why the head stayed bowed for 2500 iterations. -1.0 with a 0.3 rad sag on both
-# joints costs ~1.2 per second of bad posture: enough to be worth fixing,
-# small enough not to suppress motion.
-_SIDEFLIP_HEAD_JOINTS = (5, 6)
-
-# Head yaw / roll (servo 7 = head_yaw, 8 = head_roll). Separate from pitch
-# because pitch may tuck in flight (it changes the moment of inertia, which is
-# part of the flip) while yaw/roll never legitimately move for a barrel roll.
-# Measured model_5750: 2.43 rad of deviation, 139° of a 170° yaw limit — the
-# head was facing backwards for the whole episode.
-_SIDEFLIP_HEAD_YAW_JOINTS = (7, 8)
-
-# Trunk posture, grounded only: normalised shortfall of the trunk below standing
-# height (see sideflip_trunk_posture). Makes a squat actively bad rather than
-# merely unpaid, so the ground has one comfortable posture: tall.
-_SIDEFLIP_POSTURE_SHORTFALL_MAX = 0.045
-
-# Grounded CoM rise rewarded as the push-off (bounded one-shot potential).
-_SIDEFLIP_LAUNCH_RISE_TARGET = 0.03
-
-# Landing gate on the CURRENT air-phase rotation frontier (rad).
-_SIDEFLIP_LAND_GATE_LO = math.radians(320.0)
-_SIDEFLIP_LAND_GATE_HI = math.radians(352.0)
-
-# Over-rotation budget: the maneuver is ONE flip. The progress term clamps at
-# 2π, but nothing used to TAX spinning past it, so a policy that whipped 2–3
-# turns in a long flight was not punished for the extra turns (they cost only
-# the overspeed term, which only fires above a fast threshold). 30Â° of slack
-# keeps a slightly-over-rotated landing free; beyond that every extra turn
-# costs real reward.
-_SIDEFLIP_OVERROT_SLACK = math.radians(30.0)
-
-# A topple ends the episode: grounded while tilted past this angle is a fall,
-# not the maneuver. Without it a robot that slowly keels over sideways and
-# comes to rest on a foot+knee never triggers the non-foot crash sensor and
-# coasts to the timeout collecting the stand tax for 6 s.
-_SIDEFLIP_FALL_TILT_DEG = 75.0
-
-# Ground wind-up budget (rad). Measured with scripts/probe_sideflip.py
-# --twist-check: the best scripted take-off (staggered foot release, hip-roll
-# wind-up, asymmetric crouch) generates at most ~1.1 rad/s of trunk spin, since
-# the only torque available on the ground is friction/differential leg force.
-# A full turn at that rate needs ~5.5 s of flight, i.e. a 4.6 m jump. So the
-# flip's spin can only come from a PIVOT: roll the trunk over the planted foot
-# during the run-up, then leave the ground already turning. sideflip_progress
-# integrates strictly airborne rotation, so that wind-up paid nothing and the
-# cold-start bucket had no gradient at all (eval: 0/32 flips from stand, at
-# every gravity tried). This credit is bounded and one-shot, so it teaches the
-# pivot without becoming a farmable spin-on-the-spot.
-#
-# Raised 50Â° â†’ 65Â°: the viewer's duck completed a full turn at high rate and
-# then toppled on touchdown (0/12 landed, end tilt 32-75Â°), because all 360Â° of
-# roll had to be bought in the air. Leaving the ground already leaning is what
-# lets it land on the same pose it took off from. 65Â° is still bounded and
-# one-shot, so it cannot be farmed.
-_SIDEFLIP_WINDUP_CAP = math.radians(65.0)
-
-# Flip-axis purity: body forward (x) axis must stay horizontal. Its world-z
-# component is 2(q_x q_z âˆ’ q_w q_y): exactly 0 through any amount of pure
-# barrel roll about x, growing toward Â±1 as the motion becomes a somersault.
-_SIDEFLIP_FWD_FULL = 0.5    # |fwd_z| = sin(30Â°): full credit below
-_SIDEFLIP_FWD_ZERO = 0.866  # sin(60Â°): zero credit above
-
-
-def _sideflip_forward_axis_z(quat: torch.Tensor) -> torch.Tensor:
-    """World-z component of the body's forward (x) axis. 0 = axis horizontal."""
-    return 2.0 * (quat[:, 1] * quat[:, 3] - quat[:, 0] * quat[:, 2])
-
-
-def _sideflip_state(env: ManagerBasedRlEnv) -> tuple:
-    if not hasattr(env, "_sideflip_rot"):
-        z = torch.zeros(env.num_envs, device=env.device)
-        env._sideflip_rot = z.clone()
-        env._sideflip_max = z.clone()
-        env._sideflip_paid = z.clone()
-        env._sideflip_run_dist = z.clone()
-        env._sideflip_run_paid = z.clone()
-        env._sideflip_launch_rise = z.clone()
-        env._sideflip_launch_paid = z.clone()
-        env._sideflip_over_paid = z.clone()
-        env._sideflip_windup = z.clone()
-        env._sideflip_windup_paid = z.clone()
-        env._sideflip_grounded_prev = torch.ones(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        env._sideflip_took_off = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        env._sideflip_in_flight = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        env._sideflip_landed = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        env._sideflip_runup_ok = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        # Diagnostics (observation only, no reward reads them): what the plant
-        # actually produced at takeoff. Zero until a takeoff happens.
-        env._sideflip_takeoff_spin = z.clone()
-        env._sideflip_takeoff_run = z.clone()
-        # Settle accounting (post-flip balance) and the re-jump event flag.
-        env._sideflip_settle_time = z.clone()
-        env._sideflip_settle_paid = z.clone()
-        env._sideflip_rejump = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        # Plant bridge: distance actually travelled on the ground this episode
-        # (unlike _sideflip_run_dist, never seeded for airborne spawns), the
-        # takeoff event that closes run-up â†’ jump, and its one-shot latch.
-        env._sideflip_run_real = z.clone()
-        env._sideflip_plant_evt = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        env._sideflip_plant_paid = torch.zeros(
-            env.num_envs, dtype=torch.bool, device=env.device
-        )
-        # Upright running: forward ground distance accumulated ONLY while the
-        # trunk is near standing height (this is what sideflip_runup pays), plus
-        # the running-posture diagnostic accumulators.
-        env._sideflip_run_upright = z.clone()
-        env._sideflip_run_z_sum = z.clone()
-        env._sideflip_run_z_n = z.clone()
-        # Trunk height latched at the last qualifying takeoff (diagnostic).
-        env._sideflip_takeoff_z = z.clone()
-        # Live posture window for the upright-run gate and the takeoff gate.
-        # A curriculum writes these (see sideflip_posture_curriculum); the module
-        # constants are only the defaults.
-        env._sideflip_run_z_lo = float(_SIDEFLIP_RUN_Z_LO)
-        env._sideflip_run_z_hi = float(_SIDEFLIP_RUN_Z_HI)
-        env._sideflip_takeoff_z_min = float(_SIDEFLIP_TAKEOFF_Z_MIN)
-        env._sideflip_last_update_step = -1
-    return env._sideflip_rot, env._sideflip_max, env._sideflip_paid
-
-
-def _update_sideflip_state(env: ManagerBasedRlEnv, asset: Entity) -> None:
-    """Advance the run-up / flight / touchdown state machine once per step.
-
-    Step-guarded: several reward terms read the state in the same control
-    step; only the first call integrates. All transitions are per-env masks,
-    so a single batched vectorised step can contain every bucket at once.
-    """
-    _sideflip_state(env)
-    step = int(env.common_step_counter)
-    if step == env._sideflip_last_update_step:
-        return
-    env._sideflip_last_update_step = step
-
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        grounded = torch.ones(env.num_envs, dtype=torch.bool, device=env.device)
-    prev = env._sideflip_grounded_prev
-    just_air = prev & ~grounded
-    just_ground = ~prev & grounded
-
-    quat = asset.data.root_link_quat_w
-    vz = torch.nan_to_num(asset.data.root_link_lin_vel_w[:, 2], nan=0.0)
-    vx_b = torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 0], nan=0.0)
-    omega_x = _SIDEFLIP_SIGN * torch.nan_to_num(
-        asset.data.root_link_ang_vel_b[:, 0], nan=0.0
-    )
-    # Trunk height above the local ground plane. Everything below that decides
-    # "is it running upright" reads this.
-    z_trunk = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2],
-        nan=0.0,
-    )
-
-    # Run-up distance accumulates whenever the robot is on the ground and not
-    # inside an air phase. Per-attempt, not per-episode: a failed in-place jump
-    # must not permanently disqualify the rest of the episode (that was a
-    # dead-end — run_dist froze at 0 and runup_ok could never latch again).
-    # Forward BODY velocity is used (not world displacement) so a yawed spawn
-    # still runs in its own forward direction.
-    ground_pre = grounded & ~env._sideflip_in_flight
-    env._sideflip_run_dist = env._sideflip_run_dist + (
-        torch.clamp(vx_b, min=0.0) * env.step_dt * ground_pre.float()
-    )
-    # The same integral, but NEVER seeded: this one is only what the policy
-    # actually ran in this episode, so sideflip_plant cannot be earned by an
-    # airborne spawn that was handed a fake run distance.
-    env._sideflip_run_real = env._sideflip_run_real + (
-        torch.clamp(vx_b, min=0.0) * env.step_dt * ground_pre.float()
-    )
-    # Upright running. The same forward-distance integral, weighted by how close
-    # the trunk is to standing height: ~0 for a deep crouch, 1 from just below
-    # STAND_Z up. sideflip_runup pays on THIS, so "cháº¡y ngá»“i" earns nothing and
-    # the only way to collect the approach potential is to run upright. It is a
-    # gate on a potential, not an additive tax: standing still earns 0 too, so
-    # it never makes "do nothing" the better option.
-    up_t = torch.clamp(
-        (z_trunk - env._sideflip_run_z_lo)
-        / (env._sideflip_run_z_hi - env._sideflip_run_z_lo),
-        0.0,
-        1.0,
-    )
-    upright_gate = up_t * up_t * (3.0 - 2.0 * up_t)
-    env._sideflip_run_upright = env._sideflip_run_upright + (
-        torch.clamp(vx_b, min=0.0) * env.step_dt * upright_gate * ground_pre.float()
-    )
-    # Posture diagnostic: mean trunk height over the steps that count as running
-    # (grounded, forward speed, pre-takeoff). Reported as sideflip_run_height.
-    running = ground_pre & ~env._sideflip_took_off & (
-        vx_b > _SIDEFLIP_RUN_SPEED_MIN
-    )
-    env._sideflip_run_z_sum = env._sideflip_run_z_sum + (
-        z_trunk * running.float()
-    )
-    env._sideflip_run_z_n = env._sideflip_run_z_n + running.float()
-    # Push-off rise is a one-shot, pre-takeoff potential (bounded by _paid).
-    env._sideflip_launch_rise = env._sideflip_launch_rise + (
-        torch.clamp(vz, min=0.0) * env.step_dt * (ground_pre & ~env._sideflip_took_off).float()
-    )
-    # Ground wind-up: trunk roll accumulated ON THE GROUND, credited only in the
-    # PLANT ZONE (nothing below _SIDEFLIP_WINDUP_GATE_MIN, full credit
-    # _SIDEFLIP_WINDUP_GATE_RAMP later). This is what teaches the one-foot pivot
-    # that starts the flip, and — just as important — it is why the run itself
-    # stays straight: rolling during the approach now earns nothing.
-    # It is also posture-weighted, with a FLOOR of 0.5: a crouched pivot earns
-    # half, an upright one full credit. Not a hard gate — this term was already
-    # dead for an entire run once (0.0000 for 3000 iterations), and a second way
-    # to zero it would repeat that.
-    plant_zone = torch.clamp(
-        (env._sideflip_run_dist - _SIDEFLIP_WINDUP_GATE_MIN)
-        / _SIDEFLIP_WINDUP_GATE_RAMP,
-        0.0,
-        1.0,
-    )
-    windup_gate = plant_zone * (0.5 + 0.5 * upright_gate)
-    env._sideflip_windup = env._sideflip_windup + (
-        torch.clamp(omega_x, min=0.0)
-        * env.step_dt
-        * windup_gate
-        * (ground_pre & ~env._sideflip_took_off).float()
-    )
-
-    # Real takeoff — resets the air-phase accounting. A retry after a partial
-    # landing also comes through here (landed is still False). A takeoff AFTER
-    # the landing gate is latched is a re-jump: the episode has already done the
-    # maneuver and is supposed to be balancing.
-    takeoff_evt = just_air & (vz > _SIDEFLIP_TAKEOFF_VZ_MIN)
-    start_phase = takeoff_evt & ~env._sideflip_landed
-    env._sideflip_rejump = takeoff_evt & env._sideflip_landed & (
-        vz > _SIDEFLIP_REJUMP_VZ_MIN
-    )
-    zero = torch.zeros_like(env._sideflip_rot)
-    env._sideflip_rot = torch.where(start_phase, zero, env._sideflip_rot)
-    env._sideflip_max = torch.where(start_phase, zero, env._sideflip_max)
-    env._sideflip_paid = torch.where(start_phase, zero, env._sideflip_paid)
-    env._sideflip_over_paid = torch.where(start_phase, zero, env._sideflip_over_paid)
-    env._sideflip_in_flight = env._sideflip_in_flight | start_phase
-    env._sideflip_took_off = env._sideflip_took_off | start_phase
-    # Run-up latch is re-evaluated at EVERY takeoff, so it describes the jump
-    # that actually happened: enough ground covered before this launch, AND the
-    # launch came from a standing-height trunk rather than a crouch. The height
-    # gate is what makes "run upright" mandatory: a sitting run can no longer
-    # buy flip credit, so the low-CoM flip the viewer showed stops paying.
-    tall_enough = z_trunk >= env._sideflip_takeoff_z_min
-    env._sideflip_runup_ok = torch.where(
-        start_phase,
-        (env._sideflip_run_dist >= _SIDEFLIP_RUNUP_MIN) & tall_enough,
-        env._sideflip_runup_ok,
-    )
-    # Diagnostics: latch the trunk roll rate, the approach length and the trunk
-    # height at the instant the feet leave the ground — but only for a takeoff
-    # that had a real (policy-driven) run-up and cleared the height gate, so the
-    # numbers answer "how much spin does an upright run-up buy".
-    # The bridge also requires forward momentum AND an UPRIGHT run: a
-    # shuffle-then-hop and a crouch-waddle-then-hop are not the transition this
-    # task is about (see _SIDEFLIP_PLANT_VX_MIN / _SIDEFLIP_PLANT_UPRIGHT_MIN).
-    plant_ok = (
-        start_phase
-        & (env._sideflip_run_real >= _SIDEFLIP_RUNUP_MIN)
-        & (env._sideflip_run_upright >= _SIDEFLIP_PLANT_UPRIGHT_MIN)
-        & tall_enough
-        & (vx_b >= _SIDEFLIP_PLANT_VX_MIN)
-    )
-    env._sideflip_takeoff_spin = torch.where(
-        plant_ok, torch.nan_to_num(omega_x, nan=0.0), env._sideflip_takeoff_spin
-    )
-    env._sideflip_takeoff_run = torch.where(
-        plant_ok, env._sideflip_run_real, env._sideflip_takeoff_run
-    )
-    env._sideflip_takeoff_z = torch.where(
-        plant_ok, z_trunk, env._sideflip_takeoff_z
-    )
-    # The bridge event: this takeoff happened AFTER a real (policy-driven)
-    # approach, from an upright trunk. sideflip_plant pays it once, which is
-    # what makes "run, then jump" worth more than "just keep running".
-    env._sideflip_plant_evt = plant_ok
-
-    # Airborne rotation, purity-gated (barrel roll only, not somersault).
-    y_fwd = torch.nan_to_num(_sideflip_forward_axis_z(quat), nan=1.0).abs()
-    t = torch.clamp(
-        (_SIDEFLIP_FWD_ZERO - y_fwd) / (_SIDEFLIP_FWD_ZERO - _SIDEFLIP_FWD_FULL),
-        0.0,
-        1.0,
-    )
-    axis_gate = t * t * (3.0 - 2.0 * t)
-    integrate = (~grounded) & env._sideflip_in_flight & ~env._sideflip_landed
-    env._sideflip_rot = env._sideflip_rot + (
-        omega_x * env.step_dt * axis_gate * integrate.float()
-    )
-    env._sideflip_max = torch.maximum(env._sideflip_max, env._sideflip_rot)
-
-    # Touchdown. A completed flip latches the landing state (and freezes the
-    # phase); a partial flip re-arms the phase so the policy can retry.
-    touchdown = just_ground & env._sideflip_in_flight
-    clean = touchdown & (env._sideflip_max >= _SIDEFLIP_LAND_GATE_LO)
-    env._sideflip_landed = env._sideflip_landed | clean
-    env._sideflip_in_flight = env._sideflip_in_flight & ~touchdown
-
-    # Post-flip balance: time spent standing still and upright AFTER a completed
-    # flip has landed. This is the "and then balance" half of the maneuver —
-    # without it the cheapest way to end an episode is to keep hopping.
-    up_z = torch.nan_to_num(
-        1.0 - 2.0 * (quat[:, 1].pow(2) + quat[:, 2].pow(2)), nan=1.0
-    ).clamp(-1.0, 1.0)
-    tilt = torch.acos(up_z)
-    still = (
-        grounded
-        & env._sideflip_landed
-        & (tilt < _SIDEFLIP_SETTLE_TILT)
-        & (vx_b.abs() < _SIDEFLIP_SETTLE_SPEED)
-        & (omega_x.abs() < _SIDEFLIP_SETTLE_OMEGA)
-    )
-    env._sideflip_settle_time = env._sideflip_settle_time + (
-        still.float() * env.step_dt
-    )
-
-    env._sideflip_grounded_prev = grounded
-
-
-def _sideflip_completion_gate(
-    env: ManagerBasedRlEnv,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    require_runup: bool = True,
-) -> torch.Tensor:
-    """Smoothstep on the current air phase's rotation frontier.
-
-    Multiplied by the run-up latch and the landing latch: it can only open
-    after a real run-up, a full airborne flip, and a touchdown. No clock.
-    """
-    _, max_rot, _ = _sideflip_state(env)
-    t = torch.clamp((max_rot - gate_lo) / max(gate_hi - gate_lo, 1e-6), 0.0, 1.0)
-    gate = t * t * (3.0 - 2.0 * t)
-    if require_runup:
-        gate = gate * env._sideflip_runup_ok.float()
-    return gate * env._sideflip_landed.float()
-
-
-def reset_sideflip_state(
-    env: ManagerBasedRlEnv,
-    env_ids: torch.Tensor,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    stand_prob: float = 0.40,
-    launch_prob: float = 0.15,
-    air_prob: float = 0.30,
-    land_prob: float = 0.15,
-    stand_z_min: float = 0.118,
-    stand_z_max: float = 0.126,
-    stand_tilt_max: float = math.radians(5.0),
-    forward_vel_range: tuple = (0.0, 0.0),
-    launch_roll_min: float = math.radians(-5.0),
-    launch_roll_max: float = math.radians(25.0),
-    launch_z_min: float = 0.14,
-    launch_z_max: float = 0.20,
-    launch_vz_range: tuple = (0.35, 0.80),
-    launch_omega_range: tuple = (2.5, 5.5),
-    air_roll_min: float = math.radians(40.0),
-    air_roll_max: float = math.radians(280.0),
-    air_z_min: float = 0.17,
-    air_z_max: float = 0.26,
-    air_vz_range: tuple = (-0.05, 0.35),
-    air_omega_range: tuple = (2.5, 5.5),
-    land_roll_min: float = math.radians(300.0),
-    land_roll_max: float = math.radians(345.0),
-    land_z_min: float = 0.12,
-    land_z_max: float = 0.16,
-    land_vz_range: tuple = (-0.30, 0.0),
-    land_omega_range: tuple = (0.5, 3.0),
-    tuck_overrides: Optional[dict] = None,
-    tuck_factor_range: tuple = (0.5, 1.0),
-    joint_noise_std: float = 0.05,
-    yaw_range: tuple = (-np.pi, np.pi),
-    spawn_at_env_origin: bool = False,
-):
-    """Reset into one of four buckets: run-up, launch, mid-flip, last mile.
-
-    Reverse curriculum (the roulade/standup lesson): early training spends
-    most episodes partway through the maneuver — where the frontier otherwise
-    gets no on-policy data — and the curriculum shifts toward full run-up
-    starts as the skill consolidates.
-
-    Every airborne spawn initialises the air-phase rotation to its spawn
-    angle and latches took_off/runup_ok, so progress accounting only pays the
-    REMAINING rotation and the landing gate can open normally. z ranges are
-    deliberately high: the trunk-base origin is not the CoM, and at 90–280°
-    of roll the head/legs extend below the origin (a low spawn would clip the
-    floor before the policy ever acts).
-    """
-    if env_ids is None or len(env_ids) == 0:
-        return
-    env_ids = env_ids.to(env.device, dtype=torch.long)
-    num = len(env_ids)
-    asset: Entity = env.scene[asset_cfg.name]
-
-    rot, max_rot, paid = _sideflip_state(env)
-
-    total = stand_prob + launch_prob + air_prob + land_prob
-    p_stand = stand_prob / max(total, 1e-6)
-    p_launch = launch_prob / max(total, 1e-6)
-    p_air = air_prob / max(total, 1e-6)
-
-    u = torch.rand(num, device=env.device)
-    is_stand = u < p_stand
-    is_launch = (u >= p_stand) & (u < p_stand + p_launch)
-    is_air = (u >= p_stand + p_launch) & (u < p_stand + p_launch + p_air)
-    is_land = ~(is_stand | is_launch | is_air)
-    is_airborne = ~is_stand
-
-    def _uniform(lo: float, hi: float) -> torch.Tensor:
-        return torch.rand(num, device=env.device) * (hi - lo) + lo
-
-    yaw = (
-        torch.rand(num, device=env.device) * (yaw_range[1] - yaw_range[0])
-        + yaw_range[0]
-    )
-    cy = torch.cos(yaw * 0.5)
-    sy = torch.sin(yaw * 0.5)
-
-    # Standing spawns get small pitch/roll noise; airborne buckets are pure
-    # yaw âŠ— barrel-roll (pitch exactly 0).
-    pitch = torch.where(
-        is_stand,
-        (torch.rand(num, device=env.device) * 2 - 1) * stand_tilt_max,
-        torch.zeros(num, device=env.device),
-    )
-    roll = (torch.rand(num, device=env.device) * 2 - 1) * stand_tilt_max
-    roll = torch.where(is_launch, _uniform(launch_roll_min, launch_roll_max), roll)
-    roll = torch.where(is_air, _uniform(air_roll_min, air_roll_max), roll)
-    roll = torch.where(is_land, _uniform(land_roll_min, land_roll_max), roll)
-
-    cp = torch.cos(pitch * 0.5)
-    sp = torch.sin(pitch * 0.5)
-    cr = torch.cos(roll * 0.5)
-    sr = torch.sin(roll * 0.5)
-    # ZYX intrinsic Euler (yaw * pitch * roll) â†’ quaternion, as in
-    # set_random_ground_state / reset_roulade_state.
-    qw = cr * cp * cy + sr * sp * sy
-    qx = sr * cp * cy - cr * sp * sy
-    qy = cr * sp * cy + sr * cp * sy
-    qz = cr * cp * sy - sr * sp * cy
-    quat = torch.stack([qw, qx, qy, qz], dim=1)
-
-    z = _uniform(stand_z_min, stand_z_max)
-    z = torch.where(is_launch, _uniform(launch_z_min, launch_z_max), z)
-    z = torch.where(is_air, _uniform(air_z_min, air_z_max), z)
-    z = torch.where(is_land, _uniform(land_z_min, land_z_max), z)
-
-    vz = torch.zeros(num, device=env.device)
-    vz = torch.where(is_launch, _uniform(*launch_vz_range), vz)
-    vz = torch.where(is_air, _uniform(*air_vz_range), vz)
-    vz = torch.where(is_land, _uniform(*land_vz_range), vz)
-
-    omega = torch.zeros(num, device=env.device)
-    omega = torch.where(is_launch, _uniform(*launch_omega_range), omega)
-    omega = torch.where(is_air, _uniform(*air_omega_range), omega)
-    omega = torch.where(is_land, _uniform(*land_omega_range), omega)
-
-    env.sim.data.qpos[env_ids, 2] = z
-    env.sim.data.qpos[env_ids, 3:7] = quat
-    env.sim.data.qvel[env_ids, :6] = 0.0
-    env.sim.data.qvel[env_ids, 2] = vz
-    # MuJoCo free-joint qvel[3:6] is angular velocity in the BODY frame.
-    env.sim.data.qvel[env_ids, 3] = _SIDEFLIP_SIGN * omega
-
-    # Terrain-grid tasks need the robot on ITS OWN tile. MuJoCo Warp keeps one
-    # model (the whole terrain grid) and batches the worlds, so "world origin"
-    # is the centre of the grid, which is a tile corner — a robot left there
-    # spawns in mid-air between four tiles.
-    if spawn_at_env_origin:
-        origins = env.scene.terrain.env_origins[env_ids]
-        env.sim.data.qpos[env_ids, 0] = origins[:, 0]
-        env.sim.data.qpos[env_ids, 1] = origins[:, 1]
-
-    # Run-up élan for standing spawns (body x → world xy through the yaw).
-    stand_ids = env_ids[is_stand]
-    if len(stand_ids) > 0 and forward_vel_range[1] > 0.0:
-        vx = (
-            torch.rand(len(stand_ids), device=env.device)
-            * (forward_vel_range[1] - forward_vel_range[0])
-            + forward_vel_range[0]
-        )
-        yaw_s = yaw[is_stand]
-        env.sim.data.qvel[stand_ids, 0] = vx * torch.cos(yaw_s)
-        env.sim.data.qvel[stand_ids, 1] = vx * torch.sin(yaw_s)
-
-    # Airborne spawns are tucked (knees to chest) at a per-env lerp from HOME.
-    servo_ids = _servo_joint_ids(env, asset)
-    air_ids = env_ids[is_airborne]
-    if len(air_ids) > 0 and tuck_overrides:
-        u_t = (
-            torch.rand(len(air_ids), device=env.device)
-            * (tuck_factor_range[1] - tuck_factor_range[0])
-            + tuck_factor_range[0]
-        )
-        for jnt_idx, angle in tuck_overrides.items():
-            col = 7 + servo_ids[jnt_idx]
-            home = env.sim.data.qpos[air_ids, col]
-            env.sim.data.qpos[air_ids, col] = home + u_t * (angle - home)
-    if len(air_ids) > 0 and joint_noise_std > 0.0:
-        cols = torch.tensor(
-            [7 + j for j in servo_ids], device=env.device, dtype=torch.long
-        )
-        noise = (
-            torch.randn(len(air_ids), len(cols), device=env.device) * joint_noise_std
-        )
-        env.sim.data.qpos[air_ids.unsqueeze(1), cols.unsqueeze(0)] += noise
-
-    # â”€â”€ State initialisation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-    spawn_rot = torch.where(is_stand, torch.zeros_like(roll), roll)
-    rot[env_ids] = spawn_rot
-    max_rot[env_ids] = spawn_rot
-    paid[env_ids] = spawn_rot
-    # The over-rotation watermark is monotonic WITHIN a phase and is only
-    # cleared by `start_phase` in _update_sideflip_state — which airborne
-    # spawns never go through. Without this line an env that over-rotated once
-    # keeps a stale excess for every following airborne episode, so the tax
-    # silently reads zero (the classic DR-style accumulation bug).
-    env._sideflip_over_paid[env_ids] = torch.clamp(
-        spawn_rot - (2.0 * math.pi + _SIDEFLIP_OVERROT_SLACK), min=0.0
-    )
-
-    env._sideflip_run_dist[env_ids] = torch.where(
-        is_stand,
-        torch.zeros_like(roll),
-        torch.full_like(roll, _SIDEFLIP_RUNUP_TARGET),
-    )
-    env._sideflip_run_paid[env_ids] = env._sideflip_run_dist[env_ids].clone()
-    env._sideflip_launch_rise[env_ids] = torch.where(
-        is_stand,
-        torch.zeros_like(roll),
-        torch.full_like(roll, _SIDEFLIP_LAUNCH_RISE_TARGET),
-    )
-    env._sideflip_launch_paid[env_ids] = env._sideflip_launch_rise[env_ids].clone()
-    # The wind-up credit is a grounded, standing-start quantity: airborne
-    # spawns start with it already "spent" so they cannot re-collect it.
-    env._sideflip_windup[env_ids] = 0.0
-    env._sideflip_windup_paid[env_ids] = torch.where(
-        is_stand,
-        torch.zeros_like(roll),
-        torch.full_like(roll, _SIDEFLIP_WINDUP_CAP),
-    )
-
-    env._sideflip_grounded_prev[env_ids] = is_stand
-    env._sideflip_took_off[env_ids] = is_airborne
-    env._sideflip_in_flight[env_ids] = is_airborne
-    env._sideflip_landed[env_ids] = False
-    env._sideflip_runup_ok[env_ids] = is_airborne
-    # Takeoff diagnostics are per-episode, so a stale value from the previous
-    # episode cannot be reported as this episode's plant.
-    env._sideflip_takeoff_spin[env_ids] = 0.0
-    env._sideflip_takeoff_run[env_ids] = 0.0
-    env._sideflip_takeoff_z[env_ids] = 0.0
-    env._sideflip_settle_time[env_ids] = 0.0
-    env._sideflip_settle_paid[env_ids] = 0.0
-    env._sideflip_rejump[env_ids] = False
-    env._sideflip_run_real[env_ids] = 0.0
-    # The upright-run accumulator is a grounded, standing-start quantity like the
-    # wind-up: airborne spawns start with it at zero (their run-up credit is
-    # already "spent" via run_paid above).
-    env._sideflip_run_upright[env_ids] = 0.0
-    env._sideflip_run_z_sum[env_ids] = 0.0
-    env._sideflip_run_z_n[env_ids] = 0.0
-    env._sideflip_plant_evt[env_ids] = False
-    env._sideflip_plant_paid[env_ids] = False
-
-
-def sideflip_progress(
-    env: ManagerBasedRlEnv,
-    target_angle: float = 2 * math.pi,
-    max_paid_rate: float = 8.0,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Pay increments of the airborne flip frontier, up to one full flip.
-
-    reward = Î”(min(max_rot, 2Ï€)) / (step_dt Â· 2Ï€), paid-rate capped. Nothing
-    to farm by camping (0/step), rocking below the frontier (0/step), or
-    over-rotating (clamped). The frontier is per-air-phase and requires a
-    real run-up and a purity-gated barrel roll, so bouncing, somersaulting
-    and in-place jumps all earn zero.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _, max_rot, paid = _sideflip_state(env)
-    new_paid = torch.clamp(max_rot, max=target_angle)
-    delta = torch.clamp(new_paid - torch.clamp(paid, max=target_angle), min=0.0)
-    delta = torch.clamp(delta, max=max_paid_rate * env.step_dt)
-    env._sideflip_paid = torch.maximum(paid, new_paid)
-    return delta / (env.step_dt * target_angle) * env._sideflip_runup_ok.float()
-
-
-def sideflip_overrotation_penalty(
-    env: ManagerBasedRlEnv,
-    target_angle: float = 2 * math.pi,
-    slack: float = _SIDEFLIP_OVERROT_SLACK,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Tax air-phase rotation beyond one flip (+ slack). SELF-NEGATING.
-
-    Pays âˆ’Î”(excess) / (step_dt Â· 2Ï€), where excess = max(rot âˆ’ (2Ï€ + slack), 0):
-    the integral is exactly "how many extra full turns the flip over-rotated",
-    so holding still pays 0, one clean flip pays 0, and a 3-turn whip pays
-    ~2.0 × weight. This is the term that makes ONE flip the argmax: the
-    progress term is clamped at 2Ï€ (it never paid for extra turns) but nothing
-    used to charge for them either, so at low gravity the cheap way to satisfy
-    the landing gate was to keep spinning.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _, max_rot, _ = _sideflip_state(env)
-    excess = torch.clamp(max_rot - (target_angle + slack), min=0.0)
-    delta = torch.clamp(excess - env._sideflip_over_paid, min=0.0)
-    env._sideflip_over_paid = torch.maximum(env._sideflip_over_paid, excess)
-    return -delta / (env.step_dt * target_angle)
-
-
-def sideflip_windup(
-    env: ManagerBasedRlEnv,
-    cap: float = _SIDEFLIP_WINDUP_CAP,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Pay the bounded trunk roll built up ON THE GROUND, before take-off.
-
-    SELF-POSITIVE (returns â‰¥ 0). Potential-based on a capped accumulator, so it
-    is unfarmable: the integral over an episode is at most ``cap``, holding a
-    lean pays 0, and rocking pays 0. Gated on the run-up distance (see
-    _SIDEFLIP_WINDUP_CAP for the measurement that makes this the only source
-    of spin a standing start has).
-
-    Rate-normalised by ``step_dt`` like every other term in this module: mjlab's
-    RewardManager multiplies each term by dt, so a one-shot payment that is not
-    divided by dt would silently be worth only ``weight * dt`` (1/50th of its
-    weight) — which is exactly how this term ended up ~1% of the intended
-    signal and the pivot never learned.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _sideflip_state(env)
-    target = torch.clamp(env._sideflip_windup, max=cap)
-    prev = torch.clamp(env._sideflip_windup_paid, max=cap)
-    delta = torch.clamp(target - prev, min=0.0)
-    env._sideflip_windup_paid = torch.maximum(env._sideflip_windup_paid, target)
-    return delta / (env.step_dt * max(cap, 1e-6))
-
-
-def sideflip_runup(
-    env: ManagerBasedRlEnv,
-    target_distance: float = _SIDEFLIP_RUNUP_TARGET,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Potential-based reward for forward ground displacement before takeoff.
-
-    Pays Î”(min(run_upright, target)) / (step_dt Â· target), where ``run_upright``
-    is the forward distance accumulated while the trunk is near standing height
-    (see _SIDEFLIP_RUN_Z_LO/_HI). So: upright running earns the full potential,
-    a crouched run ("cháº¡y ngá»“i", measured at 0.066 m trunk height vs 0.117
-    standing) earns almost nothing, standing still earns nothing, and running
-    back and forth cannot re-earn it (the paid pointer only moves forward).
-
-    The posture gate is multiplicative, not an additive tax: a tax on crouching
-    would penalize the only motion the policy can produce and make "stand still"
-    win, whereas a gate keeps crouched running exactly as unattractive as
-    standing — and pays as soon as the trunk comes up.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    dist = env._sideflip_run_upright
-    new_paid = torch.clamp(dist, max=target_distance)
-    delta = torch.clamp(new_paid - torch.clamp(env._sideflip_run_paid, max=target_distance), min=0.0)
-    env._sideflip_run_paid = torch.maximum(env._sideflip_run_paid, new_paid)
-    return delta / (env.step_dt * target_distance)
-
-
-def sideflip_launch(
-    env: ManagerBasedRlEnv,
-    target_rise: float = _SIDEFLIP_LAUNCH_RISE_TARGET,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """One-shot reward for the grounded CoM rise of the push-off.
-
-    Integrates max(0, v_z) while grounded and still pre-takeoff, caps the
-    total at ``target_rise``, and pays the frontier. Standing still pays 0;
-    repeated bobbing cannot exceed the one-shot budget.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    rise = env._sideflip_launch_rise
-    new_paid = torch.clamp(rise, max=target_rise)
-    delta = torch.clamp(new_paid - torch.clamp(env._sideflip_launch_paid, max=target_rise), min=0.0)
-    env._sideflip_launch_paid = torch.maximum(env._sideflip_launch_paid, new_paid)
-    return delta / (env.step_dt * target_rise)
-
-
-def sideflip_settle(
-    env: ManagerBasedRlEnv,
-    target_time: float = _SIDEFLIP_SETTLE_TIME,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """One-shot credit for balancing after the flip (bounded potential).
-
-    The maneuver is run â†’ flip â†’ land â†’ balance. The landing terms all pay at
-    the touchdown instant, so nothing rewarded the SECONDS after it — and a
-    policy that has just discovered a flip re-uses it (observed: 5–6 flips in a
-    row) because the motion is free. This pays Î”(min(settle_time, target)) on
-    the time actually spent grounded, upright (<12Â°), and slow (<0.08 m/s,
-    <1.5 rad/s) after the landing gate has latched.
-
-    Farming it is impossible: the paid pointer is one-shot, so holding still
-    pays the budget once and then 0/step, exactly like the run-up potential.
-
-    Rate-normalised by ``step_dt`` (see sideflip_windup): the full hold is worth
-    ``SETTLE_WEIGHT``, not ``SETTLE_WEIGHT * dt``.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _sideflip_state(env)
-    target = torch.clamp(env._sideflip_settle_time, max=target_time)
-    prev = torch.clamp(env._sideflip_settle_paid, max=target_time)
-    delta = torch.clamp(target - prev, min=0.0)
-    env._sideflip_settle_paid = torch.maximum(env._sideflip_settle_paid, target)
-    return delta / (env.step_dt * max(target_time, 1e-6))
-
-
-def sideflip_plant(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """One-shot bonus the FIRST time the duck leaves the ground after a real run.
-
-    This is the bridge between the two halves of the maneuver. Without it the
-    policy learns them separately and never joins them (viewer at g = 3: it
-    either hops from a standstill or runs until the episode times out) — running
-    keeps paying the approach potential step after step, while a jump that does
-    not complete a flip pays nothing, so "keep running" is the safe local
-    optimum. Paying at the *transition* makes "run, then jump" strictly better
-    than "run only", independent of whether the flip lands.
-
-    Gated on ``_SIDEFLIP_RUNUP_MIN`` metres of distance actually travelled on the
-    ground this episode (``_sideflip_run_real``), so an airborne spawn with a
-    seeded run distance cannot claim it, and paid once (``_sideflip_plant_paid``).
-
-    Rate-normalised by ``step_dt`` (see sideflip_windup). Without that division
-    this term paid ``weight * dt`` = 0.16 per plant while the run-up potential
-    paid up to 4.0 — the bridge was 25x weaker than the behaviour it exists to
-    outbid, which is why the policy kept running instead of committing.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _sideflip_state(env)
-    pay = env._sideflip_plant_evt & ~env._sideflip_plant_paid
-    env._sideflip_plant_paid = env._sideflip_plant_paid | env._sideflip_plant_evt
-    return pay.float() / env.step_dt
-
-
-def sideflip_head_heading(
-    env: ManagerBasedRlEnv,
-    joint_indices: tuple = _SIDEFLIP_HEAD_YAW_JOINTS,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Head yaw+roll deviation from HOME (rad, summed). Positive â†’ negative weight.
-
-    NOT grounded-gated, unlike the pitch term: a barrel roll about body x needs
-    no head yaw at all, so there is no phase where turning the head sideways is
-    legitimate. The measured policy (model_5750, 16 stand spawns) held the head
-    at 2.43 rad of deviation — 139° out of a 2.97 rad (170°) joint limit, i.e.
-    literally facing backwards — for the whole episode.
-
-    Two consequences, both visible to the viewer: a head that is 38% of the body
-    mass turned sideways is a big yaw inertia that the duck swings around to
-    balance, which is the "cháº¡y loáº¡ng choáº¡ng" stagger (measured |yaw rate|
-    2.07 rad/s while running), and it puts the CoM off the roll axis, which is
-    why the run-up flip stops looking like the clean standing flip (0/16 landed,
-    16/16 crashed).
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    q = _servo_joint_pos(env, asset)
-    q0 = _servo_default_joint_pos(env, asset)
-    idx = list(joint_indices)
-    return (q[:, idx] - q0[:, idx]).abs().sum(dim=-1)
-
-
-def sideflip_run_straightness(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Grounded trunk yaw+pitch rateÂ² (positive). Positive â†’ negative weight.
-
-    The run's job is to arrive at the plant pointing straight: the flip is a
-    barrel roll about body x, so yaw carried into takeoff turns it into a
-    diagonal roll. Model_5750 measured |yaw rate| 2.07 rad/s while running
-    (â‰ˆ118Â°/s of trunk twist), and its run-up flips landed 0/16. Body-y is
-    included because a nodding trunk is the other half of the stagger.
-
-    Gated to ground contact, and body-x (the roll) is deliberately excluded:
-    the pivot that buys the flip's spin IS grounded roll (sideflip_windup), so
-    taxing Ï‰_x here would fight the mechanism the task exists to teach.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    omega_b = torch.nan_to_num(asset.data.root_link_ang_vel_b, nan=0.0)
-    cost = omega_b[:, 1].pow(2) + omega_b[:, 2].pow(2)
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return cost
-    return cost * grounded.float()
-
-
-def sideflip_head_posture(
-    env: ManagerBasedRlEnv,
-    joint_indices: tuple = _SIDEFLIP_HEAD_JOINTS,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Grounded head-pitch deviation from HOME (rad, summed over neck+head).
-
-    Positive quantity â†’ NEGATIVE weight. The head is ~38% of the body mass, so
-    with nothing pricing the neck it hangs: the g = 3 viewer showed a duck that
-    ran with its head bowed for the whole approach and finished standing with
-    the head thrown back. Grounded only — in the air the head may move freely
-    (tucking it changes the moment of inertia, which is part of the flip).
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    q = _servo_joint_pos(env, asset)
-    q0 = _servo_default_joint_pos(env, asset)
-    idx = list(joint_indices)
-    dev = (q[:, idx] - q0[:, idx]).abs().sum(dim=-1)
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return dev
-    return dev * grounded.float()
-
-
-def sideflip_trunk_posture(
-    env: ManagerBasedRlEnv,
-    target_height: float = 0.117,
-    max_shortfall: float = 0.045,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Normalised trunk-height shortfall below standing height while grounded.
-
-    Positive quantity in [0, 1] â†’ NEGATIVE weight. The viewer reported the duck
-    "cháº¡y loáº¡ng choáº¡ng" with its trunk sitting in a squat, and the measured run
-    height was 0.066 m against STAND_Z = 0.117 m. The run-up gate makes a squat
-    worthless for the approach, but "worthless" still leaves standing still as an
-    equally good option — this is the term that makes the squat actively BAD, so
-    the only comfortable place to be on the ground is tall.
-
-    Grounded only: in the air the legs tuck (that is part of the flip), and the
-    crouchâ†’extend of a real jump costs at most a couple of steps.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2],
-        nan=0.0,
-    )
-    shortfall = torch.clamp(target_height - z, min=0.0, max=max_shortfall)
-    q = shortfall / max(max_shortfall, 1e-6)
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return q
-    return q * grounded.float()
-
-
-def sideflip_landing_spin(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """|roll rate| while GROUNDED after a completed flip (rad/s).
-
-    Positive quantity â†’ NEGATIVE weight. A flip at this gravity arrives with
-    19–27 rad/s, and if the duck does not shed that before touching down it
-    keeps rolling: the viewer showed "it lands, still has momentum, so it does
-    another one". Shedding it is a real skill — extending the legs raises the
-    moment of inertia and brakes the roll — so this prices the landing, not the
-    flight.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    _sideflip_state(env)
-    w = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 0], nan=0.0).abs()
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return torch.zeros_like(w)
-    return w * (grounded & env._sideflip_landed).float()
-
-
-def sideflip_rejump_penalty(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """1.0 at the step a jump lifts off AFTER a completed flip has landed.
-
-    A positive quantity (take the weight NEGATIVE). One flip, then balance: a
-    second takeoff is not part of the maneuver, so it is charged once per
-    event. Only jumps (vz > 0.15) count, so a sensor bounce or a foot roll
-    while settling is free.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    return env._sideflip_rejump.float()
-
-
-def sideflip_landing_composite(
-    env: ManagerBasedRlEnv,
-    target_height: float,
-    height_std: float,
-    upright_std: float,
-    pose_std: float,
-    joint_indices: list,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    target_overrides: Optional[dict] = None,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """standing_composite_score × (flip + run-up + touchdown) gate.
-
-    The dominant annuity: after a clean landed flip, every step at standing
-    height/uprightness/HOME pose pays. Zero before the flip completes, so
-    neither the run-up stand nor an incomplete attempt can farm it.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    score = standing_composite_score(
-        env,
-        target_height=target_height,
-        height_std=height_std,
-        upright_std=upright_std,
-        pose_std=pose_std,
-        joint_indices=joint_indices,
-        target_overrides=target_overrides,
-        asset_cfg=asset_cfg,
-    )
-    return score * _sideflip_completion_gate(env, gate_lo, gate_hi)
-
-
-def sideflip_upright_after_flip(
-    env: ManagerBasedRlEnv,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Linear cos(tilt) × landing gate — bootstrap pull toward vertical."""
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    quat = asset.data.root_link_quat_w
-    upright = 1.0 - 2.0 * (quat[:, 1].pow(2) + quat[:, 2].pow(2))
-    return torch.clamp(upright, min=0.0) * _sideflip_completion_gate(
-        env, gate_lo, gate_hi
-    )
-
-
-def sideflip_height_after_flip(
-    env: ManagerBasedRlEnv,
-    target_height: float,
-    std: float = 0.04,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Broad height Gaussian × landing gate — pull up to standing height."""
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    g = torch.exp(-((z - target_height) / std) ** 2)
-    return g * _sideflip_completion_gate(env, gate_lo, gate_hi)
-
-
-def sideflip_landing_sharp(
-    env: ManagerBasedRlEnv,
-    target_height: float,
-    height_std: float = 0.015,
-    upright_std: float = 0.3,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Tight upright × height Gaussians × gate — the last mile of the landing."""
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    quat = asset.data.root_link_quat_w
-    tilt_sq = 2.0 * (quat[:, 1].pow(2) + quat[:, 2].pow(2))
-    upright_g = torch.exp(-tilt_sq / (upright_std * upright_std))
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    height_g = torch.exp(-((z - target_height) / height_std) ** 2)
-    return upright_g * height_g * _sideflip_completion_gate(env, gate_lo, gate_hi)
-
-
-def sideflip_stand_tax(
-    env: ManagerBasedRlEnv,
-    target_height: float,
-    gate_lo: float = _SIDEFLIP_LAND_GATE_LO,
-    gate_hi: float = _SIDEFLIP_LAND_GATE_HI,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """SELF-NEGATING height L1 below target, active only after a landed flip.
-
-    Returns −max(0, target − z) × gate — use a POSITIVE weight. Makes
-    crumple-camping after the landing net-negative, so the policy must finish
-    standing instead of accepting a heap as a stable basin.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    z = torch.nan_to_num(
-        asset.data.root_link_pos_w[:, 2] - env.scene.terrain.env_origins[:, 2], nan=0.0
-    )
-    shortfall = torch.clamp(target_height - z, min=0.0)
-    return -shortfall * _sideflip_completion_gate(env, gate_lo, gate_hi)
-
-
-def sideflip_overspeed_penalty(
-    env: ManagerBasedRlEnv,
-    omega_max: float = 12.0,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """max(0, |ω_x| − omega_max)² — quadratic tax on whip-speed flips.
-
-    Positive quantity; use a negative weight. A controlled ~2.5–5.5 rad/s flip
-    never touches it (that is the range the launch/air spawns inject); it only
-    punishes violent over-spins that would not transfer. The cap is set well
-    above the ~5.4 rad/s that a 0.35 m/s launch needs at g = 0.6, so the tax
-    never fights the only feasible solution.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    omega_x = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 0], nan=0.0)
-    excess = torch.clamp(omega_x.abs() - omega_max, min=0.0)
-    return excess.pow(2)
-
-
-def sideflip_axis_penalty(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Airborne rotation out of the flip plane: Ï‰_yÂ² + Ï‰_zÂ² (positive).
-
-    Use a negative weight. Gated to the air phase, so the run-up's yaw
-    corrections are not taxed — only the flip itself must stay about x.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    _update_sideflip_state(env, asset)
-    omega_b = torch.nan_to_num(asset.data.root_link_ang_vel_b, nan=0.0)
-    mask = (
-        env._sideflip_in_flight & ~env._sideflip_landed
-    ).float()
-    return (omega_b[:, 1].pow(2) + omega_b[:, 2].pow(2)) * mask
-
-
-def sideflip_forward_axis_penalty(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """(forward-axis world-z)² — dense gradient toward a true barrel roll.
-
-    Positive quantity; use a negative weight. Zero for any amount of pure
-    roll about x, growing toward 1 as the motion turns into a somersault.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    return torch.nan_to_num(
-        _sideflip_forward_axis_z(asset.data.root_link_quat_w), nan=0.0
-    ).pow(2)
-
-
-def sideflip_lateral_velocity_penalty(
-    env: ManagerBasedRlEnv,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-    grounded_only: bool = True,
-) -> torch.Tensor:
-    """Body-frame lateral (y) linear velocity² — keeps the run-up in its lane.
-
-    Gated to ground contact by default: body-y only means "sideways" while the
-    robot is upright. Once it is rolling, body-y sweeps through the vertical,
-    so charging it there would tax the flip's own vertical motion.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    cost = torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 1].pow(2), nan=0.0)
-    if grounded_only:
-        grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-        if grounded is not None:
-            cost = cost * grounded.float()
-    return cost
-
-
-def sideflip_fell_over(
-    env: ManagerBasedRlEnv,
-    tilt_max_deg: float = _SIDEFLIP_FALL_TILT_DEG,
-    robot_sensor_name: str = _SIDEFLIP_ROBOT_GROUND_SENSOR,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """Terminate when GROUNDED and tilted past ``tilt_max_deg`` (a topple).
-
-    Closes the escape hatch the crash sensor leaves open: a robot that keels
-    over slowly and comes to rest propped on a foot + knee can keep at least
-    one foot on the terrain for the rest of the episode, so
-    `robot_ground & ~feet_ground` never fires and the episode coasts to the
-    timeout. Requiring ground contact keeps the airborne roll free: passing
-    through 90Â° of roll in mid-air is the maneuver, not a fall.
-    """
-    robot = env.scene[asset_cfg.name]
-    quat = robot.data.root_link_quat_w
-    upright = 1.0 - 2.0 * (quat[:, 1].pow(2) + quat[:, 2].pow(2))
-    tilt_deg = torch.rad2deg(torch.acos(upright.clamp(-1.0, 1.0)))
-    grounded = _sensor_any_contact(env, robot_sensor_name)
-    if grounded is None:
-        return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
-    return grounded & (tilt_deg > tilt_max_deg)
-
-
-def sideflip_nonfoot_ground_contact(
-    env: ManagerBasedRlEnv,
-    robot_sensor_name: str = _SIDEFLIP_ROBOT_GROUND_SENSOR,
-    feet_sensor_name: str = _SIDEFLIP_FOOT_SENSOR,
-) -> torch.Tensor:
-    """True where a NON-foot geom touches the terrain (crash termination).
-
-    Computed as (any robot–terrain contact) AND NOT (feet–terrain contact).
-    A dedicated "everything except the feet" contact sensor is not expressible
-    on this model: 89 of the 91 geoms are unnamed, and ContactMatch.exclude
-    only filters resolved names — for a subtree match that list is just
-    `trunk_base`, so excluding the ankle bodies is a silent no-op.
-
-    Known blind spot: a simultaneous foot + head/knee touchdown reads as
-    "feet only" for that one step; the following steps catch it once the feet
-    separate, which is what matters for a policy that has to stand up.
-    """
-    robot_contact = _sensor_any_contact(env, robot_sensor_name)
-    if robot_contact is None:
-        return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
-    feet_contact = _sensor_any_contact(env, feet_sensor_name)
-    if feet_contact is None:
-        return robot_contact
-    return robot_contact & ~feet_contact
-
-
-# â”€â”€ Sideflip diagnostics (logged, never rewarded) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-#
-# A flip's rotation has to be bought on the ground: once airborne, angular
-# momentum is conserved, so whatever spin the duck carries at touchdown was
-# either imparted while a foot was down or injected by an airborne spawn. These
-# metrics make the ground half visible in the training log, instead of needing a
-# separate eval run to see whether the plant is doing anything:
-#
-#   sideflip_ground_spin  - mean |trunk roll rate| over grounded steps. Non-zero
-#                           from the first iteration if a pivot is being built;
-#                           ~0.1 rad/s means the duck is just wobbling.
-#   sideflip_plant_spin   - |trunk roll rate| at the takeoff of the episode's
-#                           last REAL jump (one preceded by the run-up), latched
-#                           (reduce="last"). This is the number that decides
-#                           whether one turn is reachable: at g = 2 a 0.35-0.55 s
-#                           flight needs 11-18 rad/s. Reads 0 in episodes that
-#                           never took off from the ground (all airborne spawns).
-#   sideflip_plant_runup  - approach length at that same takeoff (m), so a spin
-#                           value can be read against what bought it.
-
-
-def sideflip_ground_spin(
-    env: ManagerBasedRlEnv,
-    sensor_name: str = _SIDEFLIP_FOOT_SENSOR,
-) -> torch.Tensor:
-    """Mean |trunk roll rate| while the feet are on the ground (rad/s)."""
-    asset: Entity = env.scene[_DEFAULT_ASSET_CFG.name]
-    w = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 0], nan=0.0).abs()
-    grounded = _sensor_any_contact(env, sensor_name)
-    if grounded is None:
-        return w
-    return torch.where(grounded, w, torch.zeros_like(w))
-
-
-def sideflip_plant_spin(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Trunk roll rate latched at the last qualifying takeoff (rad/s)."""
-    _sideflip_state(env)
-    return env._sideflip_takeoff_spin
-
-
-def sideflip_plant_runup(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Approach length latched at the last qualifying takeoff (m)."""
-    _sideflip_state(env)
-    return env._sideflip_takeoff_run
-
-
-def sideflip_plant_height(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Trunk height latched at the last qualifying takeoff (m)."""
-    _sideflip_state(env)
-    return env._sideflip_takeoff_z
-
-
-def sideflip_run_height(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Mean trunk height over the steps that count as running (m).
-
-    Grounded, forward speed > ``_SIDEFLIP_RUN_SPEED_MIN``, before the first
-    takeoff. Compared against STAND_Z (0.117 m measured), this is the number
-    that says whether the duck runs upright or in a crouch — the g = 3 policy
-    measured 0.066 m, i.e. a permanent 5 cm crouch.
-    """
-    _sideflip_state(env)
-    return torch.where(
-        env._sideflip_run_z_n > 0.0,
-        env._sideflip_run_z_sum / env._sideflip_run_z_n.clamp(min=1.0),
-        torch.zeros_like(env._sideflip_run_z_sum),
-    )
-
-
-def sideflip_run_frac(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """Fraction of the episode's steps spent running (grounded, vx > 0.15)."""
-    _sideflip_state(env)
-    return env._sideflip_run_z_n * env.step_dt
-
-
-def sideflip_head_yaw(
-    env: ManagerBasedRlEnv,
-    joint_indices: tuple = _SIDEFLIP_HEAD_YAW_JOINTS,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """|head yaw+roll deviation from HOME| while grounded (rad), diagnostic only.
-
-    Deliberately a different function from the reward term (which is NOT
-    grounded-gated): diagnostics must never be the same callable as a reward, or
-    the "nothing logged pays" invariant is unverifiable.
-    """
-    asset: Entity = env.scene[asset_cfg.name]
-    q = _servo_joint_pos(env, asset)
-    q0 = _servo_default_joint_pos(env, asset)
-    idx = list(joint_indices)
-    dev = (q[:, idx] - q0[:, idx]).abs().sum(dim=-1)
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return dev
-    return dev * grounded.float()
-
-
-def sideflip_run_yaw_rate(env: ManagerBasedRlEnv) -> torch.Tensor:
-    """|trunk yaw rate| over running steps (rad/s), zero elsewhere.
-
-    Same gate as sideflip_run_height (grounded, forward speed, pre-takeoff).
-    This is the number behind "cháº¡y loáº¡ng choáº¡ng": model_5750 measured
-    2.07 rad/s, i.e. the trunk twisting ~118Â°/s while approaching the plant.
-    """
-    _sideflip_state(env)
-    asset: Entity = env.scene[_DEFAULT_ASSET_CFG.name]
-    w_z = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 2], nan=0.0).abs()
-    vx_b = torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 0], nan=0.0)
-    grounded = _sensor_any_contact(env, _SIDEFLIP_FOOT_SENSOR)
-    if grounded is None:
-        return w_z
-    running = grounded & ~env._sideflip_took_off & (vx_b > _SIDEFLIP_RUN_SPEED_MIN)
-    return w_z * running.float()
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
-# Sideflip Phase 1: reference tracking
-# ═══════════════════════════════════════════════════════════════════════════════
-#
-# Replaces the 28-term reward stack with "match this measured trajectory".
-#
-# Why: every constant in the old stack (wind-up cap, launch vz, air-rotation
-# target, landing gate) was tuned against one gravity and one flight budget, and
-# each of them silently becomes wrong when either changes. A reference carries
-# those numbers implicitly, in the physics that produced them.
-#
-# The reference is a .npz written by scripts/search_sideflip_reference.py at
-# 50 Hz - the control rate - so one env step is one frame. Phase comes from
-# ``episode_length_buf``, i.e. it is deterministic and needs no observation
-# channel: the 61D observation contract is untouched, because these are rewards,
-# not observations.
-
-_SIDEFLIP_TRACK_KEYS = (
+# The reference is a .npz recorded at 50 Hz - the control rate - so one env step
+# is one frame. Phase comes from episode_length_buf: deterministic, and it needs
+# no observation channel, so the 61D contract is untouched (these are rewards,
+# not observations).
+
+# Sensor names, must match the env cfg (the base creates both).
+_WEBSTER_FOOT_SENSOR = "feet_ground_contact"
+_WEBSTER_ROBOT_GROUND_SENSOR = "robot_ground_contact"
+
+_WEBSTER_TRACK_KEYS = (
     "joint_pos",
     "joint_vel",
     "body_pos_w",
@@ -9186,16 +7732,16 @@ _SIDEFLIP_TRACK_KEYS = (
 )
 
 
-def _sideflip_track_reference(env: "ManagerBasedRlEnv", motion_file: str) -> dict:
+def _webster_track_reference(env: "ManagerBasedRlEnv", motion_file: str) -> dict:
     """Load a reference once per env and keep it on the device."""
-    cache = env.__dict__.setdefault("_sideflip_track_refs", {})
+    cache = env.__dict__.setdefault("_webster_track_refs", {})
     ref = cache.get(motion_file)
     if ref is None:
         data = np.load(motion_file)
         ref = {
             k: torch.as_tensor(np.asarray(data[k]), dtype=torch.float32,
                                device=env.device)
-            for k in _SIDEFLIP_TRACK_KEYS
+            for k in _WEBSTER_TRACK_KEYS
         }
         ref["num_frames"] = int(ref["joint_pos"].shape[0])
         # Frames of synthesised run-up at the front of the reference. The
@@ -9212,15 +7758,6 @@ def _sideflip_track_reference(env: "ManagerBasedRlEnv", motion_file: str) -> dic
             if "fps" in data.files
             else 50.0
         )
-        # Frames the reference's FIRST pose is held before the motion starts (a
-        # trigger pause). The frames are not duplicated in the file: the phase is
-        # frozen at frame 0 for this many steps, so the motion's own phase mapping
-        # is untouched and a policy trained without the pause keeps working.
-        ref["hold_frames"] = (
-            int(np.asarray(data["hold_frames"]).reshape(-1)[0])
-            if "hold_frames" in data.files
-            else 0
-        )
         # Where the motion starts in the world. Every env runs the same motion on
         # its own terrain tile, so world positions are only comparable after
         # subtracting this (xy) and the env origin.
@@ -9229,67 +7766,30 @@ def _sideflip_track_reference(env: "ManagerBasedRlEnv", motion_file: str) -> dic
     return ref
 
 
-def _webster_hold_frames(env: "ManagerBasedRlEnv", ref: dict) -> torch.Tensor:
-    """Trigger-pause length in frames, per env (scaled by the hold curriculum)."""
-    base = int(ref.get("hold_frames", 0))
-    scale = float(getattr(env, "_webster_hold_scale", 1.0))
-    return torch.full(
-        (env.scene.num_envs,),
-        int(round(base * scale)),
-        dtype=torch.long,
-        device=env.device,
-    )
-
-
-def _sideflip_track_index(env: "ManagerBasedRlEnv", ref: dict) -> torch.Tensor:
+def _webster_track_index(env: "ManagerBasedRlEnv", ref: dict) -> torch.Tensor:
     """Reference frame per env.
 
-    ``episode_length_buf`` is incremented before rewards are computed, so step 1
-    is frame 0. Past the end the reference holds its final frame: the motion is
+    episode_length_buf is incremented before rewards are computed, so step 1 is
+    frame 0. Past the end the reference holds its final frame: the motion is
     over, and "stay standing where it finished" is then the correct target.
-
-    ``hold_frames`` (a trigger pause before the motion) is subtracted, so the
-    motion keeps its own phase mapping: the pause holds frame 0 rather than
-    shifting every later frame, which would invalidate a policy trained without
-    it (measured: the somersault was lost within one iteration when the
-    reference was re-timed instead).
     """
     n = ref["num_frames"]
-    f0 = _sideflip_track_frame0(env)
-    # The pause belongs to the normal start only: a reverse-curriculum episode is
-    # already part-way through the motion and must not be pushed back to frame 0.
-    hold = torch.where(
-        f0 == 0, _webster_hold_frames(env, ref), torch.zeros_like(f0)
-    )
-    return torch.clamp(
-        f0 + env.episode_length_buf.to(torch.long) - 1 - hold, 0, n - 1
-    )
+    f0 = _webster_track_frame0(env)
+    return torch.clamp(f0 + env.episode_length_buf.to(torch.long) - 1, 0, n - 1)
 
 
-def _sideflip_track_masks(env: "ManagerBasedRlEnv", ref: dict):
+def _webster_track_masks(env: "ManagerBasedRlEnv", ref: dict):
     """(frame index, in_motion, in_runup) masks.
 
-    The run-up segment of the reference is SYNTHETIC: it holds one static pose
-    while translating forward. Paying tracking rewards on it is a bug, and it is
-    a silent one - measured on the flat reference, a policy that does literally
-    nothing (stands at the spawn, upright, zero velocity) captured **50% of the
-    total task reward** that way, because 57% of the episode is either the
-    synthetic run-up or the final upright hold. The policy's optimum was "stand
-    still", which is exactly what it did.
-
-    So the pose/position/orientation terms are masked to the real motion, and the
-    run-up gets one honest term instead: match the intended run speed
-    (``sideflip_track_run_velocity``).
+    A reference can carry synthesised frames at the front (``pad_frames``), e.g.
+    a run-up that holds one static pose while translating forward. Paying
+    tracking rewards there is a bug, and a silent one - a policy that does
+    literally nothing captures that whole segment. The pose terms are therefore
+    masked to the real motion.
     """
-    idx = _sideflip_track_index(env, ref)
+    idx = _webster_track_index(env, ref)
     pad = int(ref.get("pad_frames", 0))
-    f0 = _sideflip_track_frame0(env)
-    hold = torch.where(
-        f0 == 0, _webster_hold_frames(env, ref), torch.zeros_like(f0)
-    )
-    in_motion = (
-        (idx >= pad) & (env.episode_length_buf > hold + pad)
-    ).to(torch.float32)
+    in_motion = (idx >= pad).to(torch.float32)
     return idx, in_motion, 1.0 - in_motion
 
 
@@ -9297,16 +7797,16 @@ def _track_gauss(err2: torch.Tensor, std: float) -> torch.Tensor:
     return torch.exp(-err2 / (std * std))
 
 
-def sideflip_track_joint_pos(
+def webster_track_joint_pos(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 0.25,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
     """exp(-mean((q - q_ref)^2) / std^2) over the 14 servos, motion segment only."""
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     q = torch.nan_to_num(
         asset.data.joint_pos[:, _servo_joint_ids(env, asset)], nan=0.0
     )
@@ -9314,15 +7814,15 @@ def sideflip_track_joint_pos(
     return _track_gauss(err2, std) * in_motion
 
 
-def sideflip_track_joint_vel(
+def webster_track_joint_vel(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 2.0,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     qd = torch.nan_to_num(
         asset.data.joint_vel[:, _servo_joint_ids(env, asset)], nan=0.0
     )
@@ -9330,7 +7830,7 @@ def sideflip_track_joint_vel(
     return _track_gauss(err2, std) * in_motion
 
 
-def sideflip_track_root_pos(
+def webster_track_root_pos(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 0.05,
@@ -9343,9 +7843,9 @@ def sideflip_track_root_pos(
     the trick (crouch, launch, fall), while a few centimetres of lateral drift
     are not a failure.
     """
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     origin = env.scene.terrain.env_origins
     p_xy = torch.nan_to_num(asset.data.root_link_pos_w[:, :2], nan=0.0) - origin[:, :2]
     p_z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2], nan=0.0)
@@ -9355,16 +7855,16 @@ def sideflip_track_root_pos(
     return _track_gauss(err2, std) * in_motion
 
 
-def sideflip_track_root_ori(
+def webster_track_root_ori(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 0.35,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
     """exp(-angle^2 / std^2) on the rotation from the current to the target."""
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     q = torch.nan_to_num(asset.data.root_link_quat_w, nan=0.0)
     q = q / q.norm(dim=-1, keepdim=True).clamp(min=1e-6)
     dot = (q * ref["body_quat_w"][idx, 0]).sum(dim=-1).abs().clamp(max=1.0)
@@ -9372,97 +7872,35 @@ def sideflip_track_root_ori(
     return _track_gauss(angle.pow(2), std) * in_motion
 
 
-def sideflip_track_root_lin_vel(
+def webster_track_root_lin_vel(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 0.5,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     v = torch.nan_to_num(asset.data.root_link_lin_vel_w, nan=0.0)
     err2 = (v - ref["body_lin_vel_w"][idx, 0]).pow(2).mean(dim=-1)
     return _track_gauss(err2, std) * in_motion
 
 
-def sideflip_track_root_ang_vel(
+def webster_track_root_ang_vel(
     env: "ManagerBasedRlEnv",
     motion_file: str,
     std: float = 3.0,
     asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
 ) -> torch.Tensor:
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     asset: Entity = env.scene[asset_cfg.name]
-    idx, in_motion, _ = _sideflip_track_masks(env, ref)
+    idx, in_motion, _ = _webster_track_masks(env, ref)
     w = torch.nan_to_num(asset.data.root_link_ang_vel_w, nan=0.0)
     err2 = (w - ref["body_ang_vel_w"][idx, 0]).pow(2).mean(dim=-1)
     return _track_gauss(err2, std) * in_motion
 
 
-def sideflip_track_run_velocity(
-    env: "ManagerBasedRlEnv",
-    motion_file: str,
-    speed: float = 0.35,
-    std: float = 0.12,
-    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
-) -> torch.Tensor:
-    """exp(-(vx_forward - speed)^2 / std^2) during the run-up segment only.
-
-    This is the one thing we honestly know about the approach: how fast it should
-    be travelling and in which direction. The reference cannot supply a pose
-    there (the spline cannot represent a gait), so it must not be scored on one.
-    """
-    ref = _sideflip_track_reference(env, motion_file)
-    asset: Entity = env.scene[asset_cfg.name]
-    _, _, in_runup = _sideflip_track_masks(env, ref)
-    vx = torch.nan_to_num(asset.data.root_link_lin_vel_b[:, 0], nan=0.0)
-    return _track_gauss((vx - speed).pow(2), std) * in_runup
-
-
-def sideflip_phase_command(
-    env: "ManagerBasedRlEnv",
-    motion_file: str,
-) -> torch.Tensor:
-    """Motion phase in the (otherwise unused) 6D body-command slot.
-
-    Layout: ``(sin(2*pi*phi), cos(2*pi*phi), phi, remaining_s, done, 0)``.
-
-    Why this exists
-    ---------------
-    A deterministic policy with no clock cannot time "crouch for 0.3 s, then
-    extend in 50 ms": at the start of the episode the state barely changes, so
-    t = 0.10 s and t = 0.25 s are indistinguishable. Two 2000-iteration runs
-    stalled exactly there - the headless probe shows the robot tipping over at
-    t = 0.6 s and then lying on the platform for the rest of the episode.
-
-    The slot is unused by this task and the 61D layout is unchanged, so the
-    policy stays hot-swappable with the rest of the family; only the *meaning* of
-    the body-command block differs from the velocity tasks. A deployment of this
-    policy must feed the phase into that slot.
-    """
-    ref = _sideflip_track_reference(env, motion_file)
-    n = max(ref["num_frames"] - 1, 1)
-    fps = float(ref.get("fps", 50.0))
-    # Absolute phase, so a reverse-curriculum spawn simply starts at a larger
-    # phi instead of getting its own local clock. One policy, one meaning.
-    idx = _sideflip_track_index(env, ref).to(torch.float32)
-    phi = (idx / float(n)).clamp(0.0, 1.0)
-    two_pi = 2.0 * math.pi
-    return torch.stack(
-        (
-            torch.sin(two_pi * phi),
-            torch.cos(two_pi * phi),
-            phi,
-            ((float(n) - idx) / fps).clamp(min=0.0),
-            (idx >= float(n)).to(torch.float32),
-            torch.zeros_like(phi),
-        ),
-        dim=-1,
-    )
-
-
-def _sideflip_track_frame0(env: "ManagerBasedRlEnv") -> torch.Tensor:
+def _webster_track_frame0(env: "ManagerBasedRlEnv") -> torch.Tensor:
     """Reference frame each env was spawned at (0 = start of the motion)."""
     f0 = getattr(env, "_track_frame0", None)
     if f0 is None:
@@ -9507,13 +7945,13 @@ def track_reverse_spawn(
         return
     env_ids = env_ids.to(env.device, dtype=torch.long)
     num = len(env_ids)
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     n = ref["num_frames"]
     asset: Entity = env.scene[asset_cfg.name]
     servo_ids = _servo_joint_ids(env, asset)
     dev = env.device
 
-    f0 = _sideflip_track_frame0(env)
+    f0 = _webster_track_frame0(env)
     lo, hi = reverse_frac_range
     k = (torch.rand(num, device=dev) * (hi - lo) + lo) * float(n - 1)
     k = k.round().long().clamp(0, n - 1)
@@ -9575,7 +8013,7 @@ def track_reverse_spawn(
     env.sim.data.qvel[env_ids, 3:6] = ang_b
 
 
-def sideflip_target_command(
+def webster_target_command(
     env: "ManagerBasedRlEnv",
     motion_file: str,
 ) -> torch.Tensor:
@@ -9596,8 +8034,8 @@ def sideflip_target_command(
     the trunk height and forward speed the reference asks for. A deployment has
     to feed these from the same scripted trajectory.
     """
-    ref = _sideflip_track_reference(env, motion_file)
-    idx, _, _ = _sideflip_track_masks(env, ref)
+    ref = _webster_track_reference(env, motion_file)
+    idx, _, _ = _webster_track_masks(env, ref)
     n = max(ref["num_frames"] - 1, 1)
     quat = ref["body_quat_w"][idx, 0]
     w, x, y, z = quat[:, 0], quat[:, 1], quat[:, 2], quat[:, 3]
@@ -9618,24 +8056,24 @@ def sideflip_target_command(
     )
 
 
-def sideflip_target_command_head(
+def webster_target_command_head(
     env: "ManagerBasedRlEnv",
     motion_file: str,
 ) -> torch.Tensor:
     """Reference roll rate and vertical speed in the 4D head-command slot.
 
     Layout: ``(roll_rate, vz, 0, 0)``. Same reasoning as
-    ``sideflip_target_command``: the policy needs the target, not just a clock.
+    ``webster_target_command``: the policy needs the target, not just a clock.
     """
-    ref = _sideflip_track_reference(env, motion_file)
-    idx, _, _ = _sideflip_track_masks(env, ref)
+    ref = _webster_track_reference(env, motion_file)
+    idx, _, _ = _webster_track_masks(env, ref)
     ang = ref["body_ang_vel_w"][idx, 0]
     vel = ref["body_lin_vel_w"][idx, 0]
     zero = torch.zeros_like(ang[:, 0])
     return torch.stack((ang[:, 0], vel[:, 2], zero, zero), dim=-1)
 
 
-_SIDEFLIP_ACTION_CACHE: dict = {}
+_WEBSTER_ACTION_CACHE: dict = {}
 
 
 def _load_action_reference(
@@ -9649,7 +8087,7 @@ def _load_action_reference(
     cfg tuple would silently evaluate the spline at the wrong phase.
     """
     key = (params_file, tuple(keyframe_fracs), float(duration))
-    hit = _SIDEFLIP_ACTION_CACHE.get(key)
+    hit = _WEBSTER_ACTION_CACHE.get(key)
     if hit is None:
         saved = torch.load(params_file, map_location="cpu", weights_only=False)
         A = saved["params"].float()  # (K, J)
@@ -9664,17 +8102,16 @@ def _load_action_reference(
             tan[1:-1] = (A[2:] - A[:-2]) / (T[2:] - T[:-2]).unsqueeze(-1)
         dur = float(saved.get("duration", duration))
         hit = (A, T, tan, dur)
-        _SIDEFLIP_ACTION_CACHE[key] = hit
+        _WEBSTER_ACTION_CACHE[key] = hit
     return hit
 
 
-def sideflip_track_action(
+def webster_track_action(
     env: "ManagerBasedRlEnv",
     params_file: str,
     keyframe_fracs: tuple,
     duration: float,
     std: float = 0.40,
-    motion_file: str | None = None,
 ) -> torch.Tensor:
     """exp(-mean((action - action_ref(phase))^2) / std^2).
 
@@ -9702,21 +8139,6 @@ def sideflip_track_action(
     f0 = getattr(env, "_track_frame0", None)
     if f0 is not None:
         p = p + f0.to(torch.float32) * env.step_dt / dur
-    # A trigger pause holds the FIRST frame of the motion (see
-    # _sideflip_track_index) and is deliberately unpaid, so the imitation term
-    # must be masked over it too - otherwise it pushes the policy into the crouch
-    # 1.2 s early.
-    if motion_file is not None:
-        f0_now = getattr(env, "_track_frame0", None)
-        holds = _webster_hold_frames(
-            env, _sideflip_track_reference(env, motion_file)
-        ).to(torch.float32)
-        if f0_now is not None:
-            holds = torch.where(f0_now == 0, holds, torch.zeros_like(holds))
-        p = p - holds * env.step_dt / dur
-        in_motion = (env.episode_length_buf.to(torch.float32) > holds).to(torch.float32)
-    else:
-        in_motion = torch.ones_like(p)
     p = p.clamp(0.0, 1.0)
     i = (torch.searchsorted(T, p, right=True) - 1).clamp(0, len(T) - 2)
     t0 = T[i]
@@ -9740,7 +8162,7 @@ def sideflip_track_action(
     # offset limit). The raw spline overshoots to -3.7..+3.0 between keyframes.
     ref = ref.clamp(-1.5, 1.5)
     err2 = (a - ref).pow(2).mean(dim=-1)
-    return torch.exp(-err2 / (std * std)) * in_motion
+    return torch.exp(-err2 / (std * std))
 
 
 def webster_rot_progress(
@@ -9775,7 +8197,7 @@ def webster_rot_progress(
     purity = t * t * (3.0 - 2.0 * t)
 
     omega = torch.nan_to_num(asset.data.root_link_ang_vel_b[:, 1], nan=0.0).abs()
-    ground = _sensor_any_contact(env, _SIDEFLIP_ROBOT_GROUND_SENSOR)
+    ground = _sensor_any_contact(env, _WEBSTER_ROBOT_GROUND_SENSOR)
     airborne = torch.ones_like(purity) if ground is None else (~ground).float()
 
     if not hasattr(env, "_webster_rot"):
@@ -9793,7 +8215,7 @@ def webster_rot_progress(
     return delta / cap
 
 
-# â”€â”€ Webster: the takeoff is not optional â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+# Ã¢â€â‚¬Ã¢â€â‚¬ Webster: the takeoff is not optional Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬Ã¢â€â‚¬
 # How far below the reference a robot may be, at the reference's apex frame,
 # before the episode is treated as "never jumped". The reference apex is 0.118 m
 # above the standing pose and the measured standing jump is 0.08 m, so 0.06 asks
@@ -9828,7 +8250,7 @@ def webster_require_takeoff(
     checked. Reverse-curriculum spawns that start mid-air are already committed
     to the flight and are not asked to jump again.
     """
-    ref = _sideflip_track_reference(env, motion_file)
+    ref = _webster_track_reference(env, motion_file)
     z_ref = ref["body_pos_w"][:, 0, 2]
     air = z_ref > (z_ref[0] + 0.02)
     if not bool(air.any()):
@@ -9837,9 +8259,38 @@ def webster_require_takeoff(
     takeoff = int(airborne_frames[0])
     apex = int(z_ref.argmax())
 
-    f0 = _sideflip_track_frame0(env)
-    idx = _sideflip_track_index(env, ref)
+    f0 = _webster_track_frame0(env)
+    idx = _webster_track_index(env, ref)
     asset: Entity = env.scene[asset_cfg.name]
     z = torch.nan_to_num(asset.data.root_link_pos_w[:, 2], nan=0.0)
     never_lifted = z < (z_ref[idx] - deficit)
     return (f0 <= takeoff) & (idx >= apex) & never_lifted
+
+
+# ---- Task-level helpers ------------------------------------------------------
+
+def webster_fell_over(
+    env: ManagerBasedRlEnv,
+    tilt_max_deg: float = 55.0,
+    robot_sensor_name: str = _WEBSTER_ROBOT_GROUND_SENSOR,
+    asset_cfg: SceneEntityCfg = _DEFAULT_ASSET_CFG,
+) -> torch.Tensor:
+    """Terminate when GROUNDED and tilted past ``tilt_max_deg`` (a topple).
+
+    Requiring ground contact is what keeps the trick legal: passing through 90
+    deg of tilt in mid-air IS the maneuver, not a fall. The threshold is a budget
+    for the settled stance, not for the flight.
+
+    Measured why it is 55 and not 80: at 80 the policy parked at 73 deg of tilt -
+    just under the guard - and farmed the standing-still share of every reward
+    term for 2.5 s. A guard is only useful if the pose it forbids is not also a
+    stable place to sit; the settled reference stance leans 16-29 deg.
+    """
+    robot = env.scene[asset_cfg.name]
+    quat = robot.data.root_link_quat_w
+    upright = 1.0 - 2.0 * (quat[:, 1].pow(2) + quat[:, 2].pow(2))
+    tilt_deg = torch.rad2deg(torch.acos(upright.clamp(-1.0, 1.0)))
+    grounded = _sensor_any_contact(env, robot_sensor_name)
+    if grounded is None:
+        return torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
+    return grounded & (tilt_deg > tilt_max_deg)

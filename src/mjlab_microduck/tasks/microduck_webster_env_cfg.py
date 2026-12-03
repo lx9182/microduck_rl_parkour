@@ -52,9 +52,9 @@ from mjlab.rl import RslRlModelCfg, RslRlOnPolicyRunnerCfg
 from mjlab.tasks.velocity import mdp
 
 from mjlab_microduck.tasks import mdp as microduck_mdp
-from mjlab_microduck.tasks.microduck_sideflip_env_cfg import (
+from mjlab_microduck.tasks.microduck_webster_base_env_cfg import (
     STAND_Z,
-    make_microduck_sideflip_env_cfg,
+    make_microduck_webster_base_env_cfg,
 )
 from mjlab_microduck.tasks.symmetry import PpoWithSymmetryCfg
 
@@ -99,10 +99,9 @@ SETTLE_AFTER_REFERENCE_S = 0.60
 WEBSTER_PARAMS = os.environ.get(
     "MICRODUCK_WEBSTER_PARAMS", str(_ASSET_DIR / "webster_params.pt")
 )
-# FALLBACK ONLY: the params file stores its own keyframe times and duration, and
-# sideflip_track_action uses those when present. After the reference is re-timed
-# (a held-stand prefix shifts every keyframe and the duration) a stale tuple here
-# would silently evaluate the spline at the wrong phase.
+# Fallback only: the params file stores its own keyframe times and duration and
+# webster_track_action prefers those, so a stale tuple here cannot silently
+# evaluate the spline at the wrong phase.
 WEBSTER_KEYFRAME_FRACS = (0.00, 0.03, 0.07, 0.12, 0.18, 0.25, 0.36, 0.50, 0.68, 1.00)
 WEBSTER_DURATION = 2.60
 # std 0.50: a policy holding the default pose scores 0.025 on this term (2.5% of
@@ -123,23 +122,9 @@ def _reference_length_s(motion_file: str, fallback: float = 2.60) -> float:
         return fallback
 
 
-def _reference_hold_s(motion_file: str, fallback: float = 0.0) -> float:
-    """Trigger pause declared by the reference, in seconds (0 if none)."""
-    try:
-        import numpy as np
-
-        data = np.load(motion_file)
-        if "hold_frames" not in data.files:
-            return fallback
-        fps = float(np.asarray(data["fps"]).reshape(-1)[0])
-        return float(np.asarray(data["hold_frames"]).reshape(-1)[0]) / fps
-    except Exception:
-        return fallback
-
-
 def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     """Webster on flat ground at reduced gravity, trained by reference tracking."""
-    cfg = make_microduck_sideflip_env_cfg(play=play)
+    cfg = make_microduck_webster_base_env_cfg(play=play)
 
     cfg.sim.mujoco.gravity = (0.0, 0.0, -WEBSTER_GRAVITY)
 
@@ -147,32 +132,14 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.scene.terrain.terrain_type = "plane"
     cfg.scene.terrain.terrain_generator = None
 
-    # Standing spawn at the tile origin. No injected velocity: a standing duck
-    # given vx is a FALLING duck, and that measured as a 40% loss of jump height.
-    term = cfg.events["set_sideflip_state"]
-    term.params.update(
-        {
-            "stand_prob": 1.0,
-            "launch_prob": 0.0,
-            "air_prob": 0.0,
-            "land_prob": 0.0,
-            "stand_z_min": STAND_Z + 0.002,
-            "stand_z_max": STAND_Z + 0.010,
-            "stand_tilt_max": 0.0,
-            "forward_vel_range": (0.0, 0.0),
-            "yaw_range": (0.0, 0.0),
-            "spawn_at_env_origin": True,
-        }
-    )
-
     # Reference TARGET in the unused command slots (61D layout unchanged).
     for group in ("actor", "critic"):
         cfg.observations[group].terms["head_command"] = ObservationTermCfg(
-            func=microduck_mdp.sideflip_target_command_head,
+            func=microduck_mdp.webster_target_command_head,
             params={"motion_file": MOTION_FILE},
         )
         cfg.observations[group].terms["body_command"] = ObservationTermCfg(
-            func=microduck_mdp.sideflip_target_command,
+            func=microduck_mdp.webster_target_command,
             params={"motion_file": MOTION_FILE},
         )
 
@@ -202,7 +169,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
 
     cfg.rewards = {
         "track_joint_pos": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_joint_pos,
+            func=microduck_mdp.webster_track_joint_pos,
             weight=1.0,
             params={
                 "motion_file": MOTION_FILE,
@@ -211,7 +178,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         "track_joint_vel": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_joint_vel,
+            func=microduck_mdp.webster_track_joint_vel,
             weight=0.5,
             params={
                 "motion_file": MOTION_FILE,
@@ -220,7 +187,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         "track_root_pos": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_root_pos,
+            func=microduck_mdp.webster_track_root_pos,
             weight=0.8,
             params={
                 "motion_file": MOTION_FILE,
@@ -229,7 +196,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         "track_root_ori": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_root_ori,
+            func=microduck_mdp.webster_track_root_ori,
             weight=1.0,
             params={
                 "motion_file": MOTION_FILE,
@@ -238,7 +205,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         "track_root_lin_vel": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_root_lin_vel,
+            func=microduck_mdp.webster_track_root_lin_vel,
             weight=0.5,
             params={
                 "motion_file": MOTION_FILE,
@@ -247,7 +214,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
             },
         ),
         "track_root_ang_vel": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_root_ang_vel,
+            func=microduck_mdp.webster_track_root_ang_vel,
             weight=0.5,
             params={
                 "motion_file": MOTION_FILE,
@@ -260,14 +227,14 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         # flat when the error is large, so a standing policy had no gradient
         # toward the somersault.
         "track_action": RewardTermCfg(
-            func=microduck_mdp.sideflip_track_action,
+            func=microduck_mdp.webster_track_action,
             weight=3.0,
             params={
                 "params_file": WEBSTER_PARAMS,
                 "keyframe_fracs": WEBSTER_KEYFRAME_FRACS,
                 "duration": WEBSTER_DURATION,
                 "std": TRACK_STD_ACTION,
-                "motion_file": MOTION_FILE,
+
             },
         ),
         # Rotation progress: pays for accumulated AIRBORNE pitch, normalised by one
@@ -304,7 +271,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
         # Toppled while grounded. Airborne inversion is the trick, not a fall -
         # the tilt-up flag in the reference reaches 180 deg.
         "fell_over": TerminationTermCfg(
-            func=microduck_mdp.sideflip_fell_over,
+            func=microduck_mdp.webster_fell_over,
             time_out=False,
             params={
                 # 80 deg let the policy lie at 73 deg - just under the threshold -
@@ -348,7 +315,7 @@ def make_microduck_webster_env_cfg(play: bool = False) -> ManagerBasedRlEnvCfg:
     cfg.metrics = {}
     cfg.episode_length_s = (
         _reference_length_s(MOTION_FILE)
-        + _reference_hold_s(MOTION_FILE)
+
         + SETTLE_AFTER_REFERENCE_S
     )
 
