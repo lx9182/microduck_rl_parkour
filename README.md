@@ -1,4 +1,4 @@
-# learning to webster 🦆🤸
+# learning to webster 
 
 ![one-step webster: crouch, ~375° somersault, land on both feet, hold the stand](webster.gif)
 
